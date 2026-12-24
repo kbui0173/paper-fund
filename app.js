@@ -1,6 +1,9 @@
 "use strict";
 (function () {
-  var R = document.documentElement; R.classList.add("js"); if (location.hash.length < 2) R.classList.add("intro");
+  var R = document.documentElement; R.classList.add("ready");  // the class is not "js": with a missing or very old script the page shows all parts, introduction first
+  // Each visit to the front door starts at the introduction, also when an old tab still has #home in its address.
+  if (/^#home$/i.test(location.hash)) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { }
+  var door = location.hash.length < 2 || /^#home$/i.test(location.hash); if (door) R.classList.add("intro");
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var calm = matchMedia("(prefers-reduced-motion: reduce)"), NS = "http://www.w3.org/2000/svg", D, pages, tip, cur, seen = false;
   var usd = function (x, d) { return (x < 0 ? "\u2212" : "") + "$" + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
@@ -156,6 +159,6 @@
     $$("[data-tip]").forEach(function (e) { var on = function (v) { var r = e.getBoundingClientRect(); show(e.dataset.tip, v.clientX || r.left + 20, v.clientY || r.bottom); }; e.addEventListener("pointermove", on); e.addEventListener("focus", on); e.addEventListener("pointerleave", hide); e.addEventListener("blur", hide); });
     addEventListener("scroll", hide, { passive: true }); addEventListener("hashchange", function () { var h = location.hash.slice(1); if (h !== "main") go(h); });
     document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash && a.hash !== "#main") { e.preventDefault(); go(a.hash.slice(1)); } });
-    go(location.hash.slice(1), true); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { charts(cur); if (calm.matches) rosette.run(cur.id === "p-home"); });
+    go(door ? "" : location.hash.slice(1), true); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { charts(cur); if (calm.matches) rosette.run(cur.id === "p-home"); });
   });
 })();
