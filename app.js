@@ -1,8 +1,8 @@
 "use strict";
 (function () {
-  var R = document.documentElement; R.classList.add("js");
+  var R = document.documentElement; R.classList.add("js"); if (location.hash.length < 2) R.classList.add("intro");
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
-  var calm = matchMedia("(prefers-reduced-motion: reduce)"), NS = "http://www.w3.org/2000/svg", D, pages, tip, cur;
+  var calm = matchMedia("(prefers-reduced-motion: reduce)"), NS = "http://www.w3.org/2000/svg", D, pages, tip, cur, seen = false;
   var usd = function (x, d) { return (x < 0 ? "\u2212" : "") + "$" + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   var MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), day = function (d, y) { var p = d.split("-"); return +p[2] + " " + MON[p[1] - 1] + (y ? " " + p[0] : ""); };
 
@@ -15,10 +15,10 @@
 
   /* ---------- pages */
   function go(h, quiet) {
-    var want = (h || "home").toLowerCase(), old = cur, el = document.getElementById("p-" + want) || document.getElementById("p-home"); if (el === cur) { if (!quiet) scrollTo(0, 0); return; }
+    var want = (h || "intro").toLowerCase(), old = cur, el = document.getElementById("p-" + want) || document.getElementById("p-home"); if (el === cur) { if (!quiet) scrollTo(0, 0); return; }
     pages.forEach(function (p) { p.classList.toggle("on", p === el); }); cur = el; hide(); $("#msg").textContent = "";
-    var id = el.id.slice(2); $$(".key").forEach(function (k) { var on = k.dataset.h === id || (el.classList.contains("stock") && k.dataset.h === "list"); if (on) { k.setAttribute("aria-current", "page"); if (k.parentNode.scrollWidth > innerWidth) k.parentNode.scrollLeft = k.offsetLeft - 60; } else k.removeAttribute("aria-current"); });
-    document.title = (id === "home" ? "" : $("h1", el).textContent + " | ") + "Paper Fund Terminal"; charts(el); rosette.run(id === "home");
+    var id = el.id.slice(2), front = id === "intro"; if (front) seen = true; R.classList.toggle("intro", front); $(".brand").hash = front ? "intro" : "home"; $("#first").hidden = seen; $$(".key").forEach(function (k) { var on = k.dataset.h === id || (el.classList.contains("stock") && k.dataset.h === "list"); if (on) { k.setAttribute("aria-current", "page"); if (k.parentNode.scrollWidth > innerWidth) k.parentNode.scrollLeft = k.offsetLeft - 60; } else k.removeAttribute("aria-current"); });
+    document.title = (id === "home" || front ? "" : $("h1", el).textContent + " | ") + "Paper Fund Terminal"; charts(el); rosette.run(id === "home");
     if (old) { scrollTo(0, 0); if (!quiet) $("h1", el).focus({ preventScroll: true }); }
   }
   function open(h) { if (location.hash === "#" + h) go(h); else location.hash = h; }
@@ -45,7 +45,7 @@
     });
     f.addEventListener("submit", function (e) { e.preventDefault(); var q = i.value.trim(); if (!q && at < 0) { i.focus(); return; } var c = hits[at] || find(q)[0]; if (c) run(c); else { $("#msg").textContent = "No page has the code " + q.toUpperCase().slice(0, 20) + ". Type HELP to see all codes."; i.select(); shut(); } });
     document.addEventListener("keydown", function (e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || cur.id === "p-intro" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (e.key === "/" || e.key === "?") { e.preventDefault(); if (e.key === "?") open("help"); else i.focus(); }
       else if (e.key === "[" || e.key === "]") { var k = $$(".key").map(function (a) { return a.dataset.h; }), n = k.indexOf(cur.id.slice(2)); open(k[((n < 0 ? 2 : n) + (e.key === "]" ? 1 : -1) + k.length) % k.length]); }
       else if (/^[a-z]$/i.test(e.key)) i.focus(); /* the letter then lands in the command line */
@@ -149,6 +149,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     D = JSON.parse($("#data").textContent); pages = $$(".page"); tip = $("#tip"); command(); rosette.prep(); crash.prep(); clock();
     var T = $(".tape"), b = $("#tp"); b.onclick = function () { var s = T.classList.toggle("stop"); b.setAttribute("aria-pressed", s); b.textContent = s ? "Play" : "Pause"; }; if (calm.matches) b.hidden = true;
+    $("#first button").onclick = function () { seen = true; $("#first").hidden = true; $("h1", cur).focus({ preventScroll: true }); };
     var q = $("#q"), rows = $$("#loglist li"); if (q) q.addEventListener("input", function () { var w = q.value.trim().toLowerCase(), n = 0; rows.forEach(function (r) { r.hidden = w && r.textContent.toLowerCase().indexOf(w) < 0; if (!r.hidden) n++; }); $("#qn").textContent = w ? n + (n === 1 ? " line" : " lines") : ""; });
     $$(".sheet .big").forEach(function (b) { b.onclick = function () { var on = b.parentNode.classList.toggle("on"); b.setAttribute("aria-pressed", on); $(".pic", b.parentNode).tabIndex = on ? 0 : -1; b.textContent = on ? "Smaller picture" : "Larger picture"; }; });
     var lt = $$("[data-letter]"), pickL = function (id) { lt.forEach(function (x) { var on = x.dataset.letter === id; x.setAttribute("aria-pressed", on); document.getElementById(x.dataset.letter).hidden = !on; }); }; lt.forEach(function (x) { x.onclick = function () { pickL(x.dataset.letter); }; }); if (lt[0]) pickL(lt[0].dataset.letter);

@@ -177,3 +177,21 @@ h1{font-size:clamp(36px,11.5vw,56px)}.note h1{font-size:clamp(46px,15.2vw,80px)}
 .sheet .big{display:none;min-height:44px;margin:10px 20px 0;padding:0 16px;background:none;border:1px solid #0b2a2288;font-weight:600}.sheet figcaption{font-size:14.5px;line-height:1.45;padding-top:8px}.more summary{cursor:pointer;min-height:44px;padding:11px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
 @media(max-width:620px){.sheet figure{margin-inline:-20px}.sheet .pic{overflow-x:auto}.sheet figcaption{padding:10px 20px 0}.js .sheet .big{display:block}.sheet .on img{width:820px;max-width:none}.sheet table{font-size:14.5px;line-height:1.45}.sheet td,.sheet th{padding-right:12px}.sheet th{white-space:normal}}
 @media(max-width:899px){.err li{grid-template-columns:1fr}}@media(max-width:620px){.err dl>div{grid-template-columns:1fr;gap:0}}
+
+/* the introduction page: the front of the note, and the paper with the notice */
+.intro #cmd,.intro .keys,.intro .tape,.intro .foot a{display:none}.intro .top{grid-template-columns:1fr auto;min-height:57px}
+.front{background:var(--sheet)}.js .front.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 98px)}
+.fa{position:relative;display:flex;flex-direction:column;gap:clamp(18px,2vw,28px);padding:clamp(28px,3.4vw,52px) var(--pad) 0;background:radial-gradient(110% 90% at 30% 100%,#17503f 0,#0d3b2f 50%,#0a3329 100%) #0d3b2f;overflow:hidden}
+.front h1{font-size:clamp(42px,5.4vw,104px);line-height:.9}.front h1 span{display:block;text-wrap:balance}.front h1 span+span{color:var(--key);margin-top:.14em}
+.fz{display:flex;align-items:flex-end;gap:clamp(14px,2vw,30px);margin-top:auto}.zero{display:block;flex:none;height:clamp(190px,31vh,460px);margin-bottom:-22px}.zero path{fill:none;stroke:var(--key);stroke-width:.9;vector-effect:non-scaling-stroke}
+.fz p{padding-bottom:28px;font-size:clamp(17px,1.5vw,22px);line-height:1.2;max-width:9em}
+.fb{position:relative;color:var(--ink);padding:62px clamp(20px,3.4vw,56px) 28px;display:flex;flex-direction:column}.fb .band{top:14px;bottom:auto}.fb .band path{stroke:#1d6a52;opacity:.8}
+.fb h2{font-size:clamp(26px,2.5vw,38px);line-height:1.05;font-stretch:114%;font-weight:750;letter-spacing:-.03em;margin-bottom:12px;text-wrap:balance}
+.points>div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:2px 22px;padding:9px 0;border-top:1px solid #0b2a2233}.points dt{font-weight:700;line-height:1.35}.points dd{line-height:1.42;max-width:62ch}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:18px}.acts a{display:flex;align-items:center;justify-content:center;min-height:58px;padding:10px 16px;font-weight:700;text-decoration:none;border:2px solid var(--ink);text-align:center}
+.enter{flex:5 1 340px;background:var(--ink);color:var(--key);font-size:18px;font-stretch:108%;letter-spacing:-.015em}.enter:hover{background:var(--g3)}.gh{flex:2 1 200px}.gh:hover{background:#0b2a2214}.front .fb a:focus-visible{outline-color:#1d6a52;outline-offset:3px}
+.tiny{font-size:13.5px;margin-top:10px;color:#37564a}
+#first{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 28px;padding:12px var(--pad);background:var(--sheet);color:var(--ink)}#first p:last-child{display:flex;align-items:center;gap:18px}#first a{padding:10px 0;text-decoration:underline;text-underline-offset:4px}#first button{min-height:44px;padding:0 18px;background:var(--ink);color:var(--key);border:0;font-weight:700}
+@media(max-width:899px){.js .front.on{display:block}.front h1{font-size:clamp(42px,12.4vw,76px)}.zero{height:190px}.fz p{padding-bottom:30px}.intro .top{min-height:48px}.intro .brand{width:auto;font-size:16px;padding-left:var(--pad)}.points>div{grid-template-columns:minmax(0,1fr);padding:11px 0}.fb{padding-bottom:36px}}
+@media(min-width:1600px) and (min-height:1000px){.points>div{padding:14px 0;font-size:17px;grid-template-columns:minmax(0,240px) minmax(0,1fr)}}
+@media(max-width:620px){.acts a{flex:1 1 100%}}
