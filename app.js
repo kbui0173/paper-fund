@@ -70,30 +70,115 @@
     tick(); setInterval(tick, 1000);
   }
 
-  /* ---------- line charts */
+  /* ---------- charts of a value over time: range buttons, a price scale at the right, dates below, and a reader for pointer, finger and keys */
   function el(n, a, p) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; }
-  function line(box, o) {
-    if (!box._w) { box._w = 1; box.tabIndex = 0; new ResizeObserver(function () { if (box.clientWidth && box.clientWidth !== box._cw) { box._cw = box.clientWidth; line(box, o); } }).observe(box); }
-    var W = box.clientWidth, H = box.clientHeight, L = 8, Rm = W < 560 ? 12 : 128, T = 26, B = 28, n = o.d.length; if (!W) return; box.textContent = "";
-    var all = [].concat.apply([], o.s.map(function (s) { return s.v; })), lo = Math.min.apply(0, all), hi = Math.max.apply(0, all), ref = o.ref;
-    if (ref && ref > lo * .45 && ref < hi * 2.2) { lo = Math.min(lo, ref); hi = Math.max(hi, ref); } else ref = 0;
-    var pad = (hi - lo) * .07 || hi * .01; lo -= pad; hi += pad; var x = function (i) { return L + (W - L - Rm) * (n > 1 ? i / (n - 1) : 0); }, y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
-    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, "aria-hidden": "true" }, box), raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(function (k) { return k * mag; }).filter(function (k) { return k >= raw; })[0];
-    for (var v = Math.ceil(lo / st) * st; v <= hi; v += st) { el("line", { class: "gr", x1: L, x2: W - Rm, y1: y(v), y2: y(v) }, svg); el("text", { x: L, y: y(v) - 5 }, svg).textContent = usd(v, st < 1 ? 2 : 0); }
-    if (n > 2) { var seen = 0; for (var i = 0; i < n; i++) { var k = Math.round(i * 4 / (n - 1)); if (Math.round(k * (n - 1) / 4) === i && seen++ < 5) el("text", { x: x(i), y: H - 6, "text-anchor": i ? i === n - 1 ? "end" : "middle" : "start" }, svg).textContent = day(o.d[i], 0); } }
-    var used = [];
-    if (ref) { el("line", { class: "lm", x1: L, x2: W - Rm, y1: y(ref), y2: y(ref) }, svg); if (Rm > 20) { el("text", { class: "lab", x: W - Rm + 10, y: y(ref) + 4 }, svg).textContent = "Limit " + usd(ref); used.push(y(ref)); } else el("text", { class: "lab", x: W - Rm, y: y(ref) - 6, "text-anchor": "end" }, svg).textContent = "Limit " + usd(ref); }
-    o.s.forEach(function (s) { el("path", { class: s.c, d: "M" + s.v.map(function (v, i) { return x(i).toFixed(1) + " " + y(v).toFixed(1); }).join("L") }, svg); var e = y(s.v[n - 1]); el("circle", { class: s.c + "d", r: 5, cx: x(n - 1), cy: e }, svg); if (Rm > 20) { while (used.some(function (u) { return Math.abs(u - e) < 17; })) e += 6; used.push(e); el("text", { class: "lab", x: W - Rm + 12, y: e + 4 }, svg).textContent = s.n; } });
-    var xh = el("line", { class: "xh", y1: T, y2: H - B, x1: 0, x2: 0, visibility: "hidden" }, svg), at = n - 1;
-    function read(i, cx, cy) { at = Math.max(0, Math.min(n - 1, i)); xh.setAttribute("visibility", "visible"); xh.setAttribute("x1", x(at)); xh.setAttribute("x2", x(at)); var b = box.getBoundingClientRect(); show(day(o.d[at], 1) + "\n" + o.s.map(function (s) { return s.n + "  " + usd(s.v[at], 2); }).join("\n") + (o.ref ? "\nOur limit  " + usd(o.ref, 2) : ""), cx == null ? b.left + x(at) : cx, cy == null ? b.top + 30 : cy); }
-    box.onpointermove = function (e) { var b = box.getBoundingClientRect(); read(Math.round((e.clientX - b.left - L) / (W - L - Rm) * (n - 1)), e.clientX, e.clientY); };
-    box.onpointerleave = box.onblur = function () { hide(); xh.setAttribute("visibility", "hidden"); };
-    box.onkeydown = function (e) { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); read(at + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 10 : 1)); } };
+  function tag(n, c, t, p) { var e = document.createElement(n); if (c) e.className = c; if (t != null) e.textContent = t; if (p) p.append(e); return e; }
+  var Chart = (function () {
+    var keep = {};  /* the range that the reader picked, for all stock pages */
+    var RANGE = [["1M", 1, "in 1 month"], ["3M", 3, "in 3 months"], ["6M", 6, "in 6 months"], ["YTD", 0, "this year"], ["1Y", 12, "in 1 year"], ["5Y", 60, "in 5 years"], ["All", -1, ""]];
+    var pct = function (x) { return (x < 0 ? "\u2212" : "+") + Math.abs(x).toFixed(Math.abs(x) < 10 ? 2 : 1) + "%"; }, gain = function (x) { return (x < 0 ? "\u2212" : "+") + usd(Math.abs(x), 2); };
+    /* the last day of the same month, or earlier, some months back */
+    function back(d, m) { var y = +d.slice(0, 4), k = d.slice(5, 7) - 1 - m, a = +d.slice(8), t = new Date(Date.UTC(y, k + 1, 0)); t.setUTCDate(Math.min(a, t.getUTCDate())); return t.toISOString().slice(0, 10); }
+    /* a range is there only when the data starts on or before its first day. Its first point is the last close on or before that day */
+    function ranges(d) {
+      var end = d[d.length - 1], out = [], least = d.length - 1;
+      RANGE.forEach(function (r) {
+        if (r[1] < 0) { if (!out.length || least > 0 && d.length > (d.length - least) * 1.1) out.push({ id: r[0], a: 0, say: "since " + day(d[0], 1) }); return; }
+        var from = r[1] ? back(end, r[1]) : +end.slice(0, 4) - 1 + "-12-31"; if (d[0] > from || d.length < 3) return;
+        for (var i = d.length - 1; d[i] > from;) i--; if (i < d.length - 1) { out.push({ id: r[0], a: i, say: r[2] }); least = Math.min(least, i); }
+      });
+      return out;
+    }
+    /* round steps that hold the full range of the values, so the lowest and the highest line have a number */
+    function scale(lo, hi, room) {
+      if (hi - lo < hi * .004) { var c = (hi + lo) / 2; lo = c - hi * .002; hi = c + hi * .002; }
+      var raw = (hi - lo) / Math.max(2, Math.min(6, Math.floor(room / 56))), mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(function (k) { return k * mag; }).filter(function (k) { return k >= raw * .999; })[0], a = Math.floor(lo / st + 1e-9), b = Math.ceil(hi / st - 1e-9), t = [];
+      for (var k = a; k <= b; k++) t.push(k * st); return { lo: a * st, hi: b * st, t: t, dec: st % 1 ? 2 : 0 };
+    }
+    /* dates that have room: weeks, months or years. The year is below the first date and where it changes */
+    function dates(d, x, px) {
+      var n = d.length, out = [], i, step, m = function (i) { return d[i].slice(0, 7); }, y = function (i) { return d[i].slice(0, 4); };
+      if (n < 16) { step = Math.ceil(62 / px); for (i = 0; i < n; i += step) out.push([i, day(d[i])]); }
+      else if (n < 45) { var w = function (i) { return Math.floor((Date.parse(d[i]) / 864e5 + 3) / 7); }, w0 = w(0); step = Math.ceil(54 / (px * 5)); for (i = 1; i < n; i++) if (w(i) !== w(i - 1) && (w(i) - w0) % step === 0) out.push([i, day(d[i])]); }
+      else if ((step = [1, 2, 3, 6].filter(function (k) { return k * 21 * px >= 47; })[0]) && n < 253 * 4) { for (i = 1; i < n; i++) if (m(i) !== m(i - 1) && (d[i].slice(5, 7) - 1) % step === 0) out.push([i, MON[d[i].slice(5, 7) - 1]]); }
+      else { step = [1, 2, 5, 10, 20].filter(function (k) { return k * 252 * px >= 44; })[0] || 50; for (i = 1; i < n; i++) if (y(i) !== y(i - 1) && y(i) % step === 0) out.push([i, y(i)]); return out; }
+      return out.map(function (t, k) { return k && y(t[0]) === y(out[k - 1][0]) ? t : [t[0], t[1], y(t[0])]; });
+    }
+    /* the next market days, so a young record does not fill the full width with two points */
+    function more(d, n) { var out = d.slice(), t = Date.parse(d[d.length - 1]); while (out.length < n) { t += 864e5; var w = new Date(t).getUTCDay(), s = new Date(t).toISOString().slice(0, 10); if (w && w < 6 && D.hol.indexOf(s) < 0) out.push(s); } return out; }
+
+    function make(box, o) {
+      var c = { o: o }, name = box.dataset.chart; box.textContent = ""; box._c = c;
+      var top = tag("div", "ch", null, box), read = tag("div", "cr", null, top), bar = tag("div", "rb", null, top), plot = tag("div", "plot", null, box), foot = tag("p", "cn", null, box), R0, sel, W = 0, H = 0, at = -1, draw = {};
+      read.setAttribute("role", "status"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Time range"); plot.tabIndex = 0; plot.setAttribute("role", "slider"); plot.setAttribute("aria-label", o.label + ". The left and right arrow keys read each day");
+      c.set = function (n) {
+        o = c.o = n; R0 = ranges(o.d); if (o.say) R0.forEach(function (r) { if (r.id === "All") r.say = o.say; }); bar.textContent = ""; bar.hidden = R0.length < 2; var want = keep[name] || o.first;
+        if (R0.length > 1) R0.forEach(function (r) { var b = tag("button", "", r.id, bar); b.type = "button"; b.setAttribute("aria-label", r.id + ", " + r.say); b.onclick = function () { keep[name] = r.id; pick(r); }; });
+        pick(R0.filter(function (r) { return r.id === want; })[0] || R0[R0.length - 1]);
+      };
+      function pick(r) { sel = r; at = -1; $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.textContent === r.id); }); words(); paint(); }
+      function words() {
+        read.textContent = ""; var n = o.d.length - 1;
+        o.s.forEach(function (s) {
+          var a = s.v[sel.a], b = s.v[n], g = b - a, e = tag("div", "", null, read), h = tag("span", "cl", null, e); tag("i", "k-" + s.c, null, h); h.append(s.n); tag("b", "", usd(b, 2), e);
+          var flat = Math.abs(g) < .005; tag("span", flat ? "" : g > 0 ? "up" : "dn", (flat ? "" : g > 0 ? "\u25B2 " : "\u25BC ") + gain(g) + " (" + pct(100 * g / a) + ") ", e).append(tag("em", "", sel.say));
+        });
+        if (o.ref) { var e = tag("div", "", null, read), h = tag("span", "cl", null, e); tag("i", "k-r", null, h); h.append("The most we pay today"); tag("b", "", usd(o.ref, 2), e); draw.ref = tag("span", "", "", e); }
+      }
+      function paint() {
+        W = plot.clientWidth; if (!W) return; H = Math.round(Math.max(270, Math.min(Math.max(o.tall || 460, W * .27), W * .46))); plot.style.height = H + "px"; $$("svg,.ct", plot).forEach(function (e) { e.remove(); });
+        var days = o.d.slice(sel.a), n = days.length, all = o.grow ? more(days, o.grow) : days, N = all.length, vs = o.s.map(function (s) { return s.v.slice(sel.a); }), flat = [].concat.apply([], vs), lo = Math.min.apply(0, flat), hi = Math.max.apply(0, flat), ref = o.ref, T = 14, B = 44, off = "";
+        if (ref) { var span = hi - lo; if (Math.max(hi, ref) - Math.min(lo, ref) > span * 1.7) { off = ref > hi ? "above" : "below"; ref = 0; } else { lo = Math.min(lo, ref); hi = Math.max(hi, ref); } draw.ref.textContent = off ? "It is " + off + " the prices in this chart" : "The dashed line"; }
+        var S = scale(lo, hi, H - T - B), wide = Math.max.apply(0, S.t.map(function (v) { return usd(v, S.dec).length; }).concat(vs.map(function (v) { return usd(v[n - 1], 2).length; }))), G = Math.ceil(wide * 7.1 + 16), P = W - G;
+        var x = function (i) { return 6 + (P - 12) * (N > 1 ? i / (N - 1) : 0); }, y = function (v) { return T + (H - T - B) * (1 - (v - S.lo) / (S.hi - S.lo)); }, svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, "aria-hidden": "true" }, plot);
+        /* number labels for the last values. They move apart when they are near */
+        var tags = o.s.map(function (s, k) { return { v: vs[k][n - 1], c: s.c }; }); if (ref) tags.push({ v: ref, c: "r" }); tags.forEach(function (t) { t.y = y(t.v); }); tags.sort(function (a, b) { return a.y - b.y || (a.c === "f" ? -1 : 1); });
+        for (var k = 1; k < tags.length; k++) tags[k].y = Math.max(tags[k].y, tags[k - 1].y + 21); var last = tags[tags.length - 1].y; if (last > H - B + 4) for (k = tags.length - 1, last = H - B + 4; k >= 0; k--) { tags[k].y = Math.min(tags[k].y, last); last = tags[k].y - 21; }
+        S.t.forEach(function (v, k) { if (k) el("line", { class: "gr", x1: 0, x2: P, y1: y(v), y2: y(v) }, svg); if (!tags.some(function (t) { return Math.abs(t.y - y(v)) < 15.5; })) el("text", { class: "ax", x: P + 9, y: y(v) + 4 }, svg).textContent = usd(v, S.dec); });
+        el("line", { class: "axl", x1: 0, x2: P, y1: H - B, y2: H - B }, svg);
+        var step = (P - 12) / Math.max(1, N - 1); dates(all, x, step).forEach(function (t) { var X = x(t[0]), an = X < 18 ? "start" : X > P - 18 ? "end" : "middle"; el("line", { class: "axl", x1: X, x2: X, y1: H - B, y2: H - B + 6 }, svg); el("text", { class: "ax dt", x: X, y: H - 19, "text-anchor": an }, svg).textContent = o.d0 && !(t[0] + sel.a) ? "Start" : t[1]; if (t[2]) el("text", { class: "ax yr", x: X, y: H - 4, "text-anchor": an }, svg).textContent = t[2]; });
+        if (ref) el("line", { class: "lm", x1: 0, x2: P, y1: y(ref), y2: y(ref) }, svg);
+        o.s.map(function (s, k) { return k; }).reverse().forEach(function (k) {
+          var s = o.s[k], p = "M" + vs[k].map(function (v, i) { return x(i).toFixed(1) + " " + y(v).toFixed(1); }).join("L"); if (o.s.length === 1) { var id = "gr" + o.id, df = el("defs", {}, svg), lg = el("linearGradient", { id: id, x1: 0, x2: 0, y1: 0, y2: 1 }, df); el("stop", { offset: 0, class: "ga" }, lg); el("stop", { offset: 1, class: "gb" }, lg); el("path", { class: "fill", d: p + "L" + x(n - 1).toFixed(1) + " " + (H - B) + "L" + x(0).toFixed(1) + " " + (H - B) + "Z", fill: "url(#" + id + ")" }, svg); }
+          el("path", { class: "ln " + s.c + (n > 60 ? " th" : ""), d: p }, svg); if (n < 16) vs[k].forEach(function (v, i) { el("circle", { class: s.c + "d", r: s.c === "s" ? 6.5 : 3.5, cx: x(i), cy: y(v) }, svg); }); else el("circle", { class: s.c + "d", r: 4, cx: x(n - 1), cy: y(vs[k][n - 1]) }, svg);
+        });
+        tags.forEach(function (t) { var g = el("g", { class: "tg " + t.c }, svg); el("rect", { x: P + 3, y: t.y - 10, width: G - 3, height: 20, rx: 2 }, g); el("text", { x: P + 9, y: t.y + 4 }, g).textContent = usd(t.v, 2); });
+        var xh = el("g", { visibility: "hidden" }, svg); el("line", { class: "xh", y1: T, y2: H - B }, xh); o.s.forEach(function (s) { el("circle", { class: s.c + "d", r: 5 }, xh); });
+        var tip = tag("div", "ct", null, plot); tip.hidden = true;
+        draw.at = function (i) {
+          at = Math.max(0, Math.min(n - 1, i)); var X = x(at), li = $("line", xh); xh.setAttribute("visibility", "visible"); li.setAttribute("x1", X); li.setAttribute("x2", X); $$("circle", xh).forEach(function (e, k) { e.setAttribute("cx", X); e.setAttribute("cy", y(vs[k][at])); });
+          tip.textContent = ""; tag("b", "", o.d0 && at + sel.a === 0 ? o.d0 : day(days[at], 1), tip); var talk = tip.textContent; o.s.forEach(function (s, k) { var r = tag("p", "", null, tip), v = vs[k][at], g = 100 * (v / vs[k][0] - 1); tag("i", "k-" + s.c, null, r); if (o.s.length > 1) tag("span", "", s.n, r); tag("strong", "", usd(v, 2), r); tag("em", "", at ? pct(g) : "start", r); talk += ", " + s.n + " " + usd(v, 2); });
+          tip.hidden = false; var w = tip.offsetWidth, L = X + 14; if (L + w > W - 4) L = X - 14 - w; tip.style.left = Math.max(0, Math.min(W - w, L)) + "px"; plot.setAttribute("aria-valuenow", at); plot.setAttribute("aria-valuetext", talk);
+        };
+        draw.off = function () { xh.setAttribute("visibility", "hidden"); tip.hidden = true; };
+        draw.near = function (X) { return Math.round((X - 6) / (P - 12) * (N - 1)); };
+        plot.setAttribute("aria-valuemin", 0); plot.setAttribute("aria-valuemax", n - 1); plot.setAttribute("aria-valuenow", n - 1); plot.setAttribute("aria-valuetext", day(days[n - 1], 1) + ", " + o.s.map(function (s, k) { return s.n + " " + usd(vs[k][n - 1], 2); }).join(", "));
+        foot.textContent = (o.note ? o.note + " " : "") + (S.lo > 0 ? "The scale starts at " + usd(S.lo, S.dec) + ", not at zero." : "");
+        c.now = { from: days[0], to: days[n - 1], points: n, range: sel.id, lo: S.lo, hi: S.hi };
+      }
+      var move = function (e) { if (draw.at) draw.at(draw.near(e.clientX - plot.getBoundingClientRect().left)); };
+      plot.onpointermove = plot.onpointerdown = move; plot.onpointerleave = function (e) { if (e.pointerType === "mouse") draw.off(); }; plot.onblur = function () { draw.off(); at = -1; };
+      plot.onkeydown = function (e) { var n = o.d.length - sel.a, k = { ArrowLeft: -1, ArrowRight: 1, PageUp: -21, PageDown: 21, Home: -1e6, End: 1e6 }[e.key]; if (e.key === "Escape") { draw.off(); return; } if (!k) return; e.preventDefault(); draw.at(at < 0 ? k < 0 ? n - 1 + (e.key === "Home" ? k : 0) : k > 1e5 ? n - 1 : n - 1 : Math.max(0, Math.min(n - 1, at + k * (e.shiftKey && Math.abs(k) === 1 ? 10 : 1)))); };
+      new ResizeObserver(function () { if (plot.clientWidth && plot.clientWidth !== W) paint(); }).observe(plot);
+      c.redraw = function () { if (keep[name] && keep[name] !== sel.id) c.set(o); else paint(); }; c.set(o); return c;
+    }
+    return { make: make, ranges: ranges, scale: scale, back: back };
+  })();
+
+  /* the long price record of one stock is in its own small file on this site. It loads when its page opens */
+  var got = {}, wait = {};
+  window.PF = function (t, f) { var d = [f.d], u = Date.parse(f.d); for (var i = 0; i < f.g.length; i++) { u += f.g[i] * 864e5; d.push(new Date(u).toISOString().slice(0, 10)); } got[t] = { d: d, v: f.v }; };
+  function need(t, done) {
+    if (got[t] || !D.files[t]) { done(got[t]); return; } if (wait[t]) { wait[t].push(done); return; } wait[t] = [done];
+    var s = document.createElement("script"); s.src = D.files[t]; s.onload = s.onerror = function () { var w = wait[t]; delete wait[t]; s.remove(); if (!got[t] && D.px.s[t]) got[t] = { d: D.px.d, v: D.px.s[t] }; w.forEach(function (f) { f(got[t]); }); }; document.head.append(s);
   }
   function charts(p) {
-    $$("[data-chart]", p).forEach(function (b) {
-      if (b.dataset.chart === "curve") { if (!b._leg) { b._leg = 1; var l = document.createElement("div"); l.className = "legend"; l.innerHTML = '<span><i class="k-l" style="color:var(--fundh)"></i>Our fund</span><span><i class="k-l" style="color:var(--sph)"></i>S&amp;P 500 fund</span>'; b.before(l); } line(b, { d: D.curve.map(function (c) { return c[0]; }), s: [{ n: "S&P 500 fund", c: "s", v: D.curve.map(function (c) { return c[2]; }) }, { n: "Our fund", c: "f", v: D.curve.map(function (c) { return c[1]; }) }] }); }
-      else { var t = b.dataset.t, x = D.px.x[t]; line(b, { d: x ? x.d : D.px.d, ref: D.lim[t], s: [{ n: t, c: "f", v: x ? x.v : D.px.s[t] }] }); }
+    $$("[data-chart]", p).forEach(function (b, k) {
+      if (b._c) { b._c.redraw(); return; }
+      if (b.dataset.chart === "curve") {
+        var C = D.curve, col = function (n) { return C.map(function (c) { return c[n]; }); }, flat = Math.abs(C[C.length - 1][1] - C[C.length - 1][2]) < 1;
+        Chart.make(b, { id: "c" + k, d: col(0), d0: "Start, " + day(C[0][0], 1), tall: 380, grow: 11, first: "All", label: "Value of our fund and of the same money in the S&P 500 fund", note: (C.length < 11 ? "Each market day adds one point. " : "") + (flat ? "The two lines are level now: the narrow line is our fund and the wide line is the S&P 500 fund." : "The wide line is the S&P 500 fund."), say: "since the start", s: [{ n: "Our fund", c: "f", v: col(1) }, { n: "S&P 500 fund", c: "s", v: col(2) }] });
+      } else { var t = b.dataset.t; need(t, function (x) { if (x && !b._c) Chart.make(b, { id: "s" + t, d: x.d, ref: D.lim[t], first: "1Y", label: "Closing price of " + D.names[t], note: "Closing price of each market day.", s: [{ n: t, c: "f", v: x.v }] }); }); }
     });
   }
 
