@@ -214,7 +214,7 @@
       if (K.nm != null) add("Profit margin", K.nm.toFixed(0) + "%", K.nm > 0 ? M.trim() + (M.length > 3 ? " " : "") + K.nm.toFixed(0) + " of profit from each " + M + "100 of sales" : "it loses money now");
       if (K.pfcf) add("Price to free cash flow", K.pfcf.toFixed(1), "free cash: what is left after costs and investment");
       if (K.roic != null) add("Return on capital (ROIC)", K.roic.toFixed(0) + "%", "yearly profit on the money that it uses");
-      add("Dividend", K.dy ? K.dy.toFixed(2) + "% a year" : "None", K.dy ? "cash paid to owners, against the price" : "in the last 12 months");
+      add("Dividend", K.dy ? K.dy.toFixed(2) + "%" : "None", K.dy ? "cash paid in the last 12 months, one-time payments too" : "in the last 12 months");
       if (K.hi) add("High and low, 1 year", usd(K.hi, 0) + " / " + usd(K.lo, 0), "closing prices");
       tag("p", "cn", "Prices of " + day(K.day, 1) + ". Profit and sales of the " + year + (c.adr ? ". Each US share stands for " + c.adr + " ordinary shares" : "") + ".", box); return;
     }
