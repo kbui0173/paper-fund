@@ -426,6 +426,13 @@
       var ch = tag("div", "chart", null, pan("Price", "w12")); ch.dataset.chart = "stock"; ch.dataset.t = t; tag("p", "none", "Last close " + usd(g(r, "px"), 2) + ", " + day(d, 1) + ".", ch);
       if (g(r, "f") && g(r, "f") !== 1) D.files[t] = "w/" + want + ".js?v=" + g(r, "f"); co("What the company does", "about", "w5"); co("Key numbers", "key", "w7"); co("Sales, profit and cash", "nums", "w12");
       think(r, pan, gr); var ev = g(r, "ev"); if (ev) { var we = pan("World events that touch it", "w12"), wu = tag("ul", "dead", null, we); ev.forEach(function (x) { var li = tag("li", "", null, wu); tag("b", "", day(x[0]) + ": " + x[1], li); tag("span", "", x[2], li); }); var wl = tag("a", "go", "Open WORLD", we.querySelector("header")); wl.href = "#world"; }
+      var fu = g(r, "fu"); if (fu) {
+        var fe = pan("Other funds", "w12"), did = [[fu[2], "bought"], [fu[3], "sold a part"], [fu[4], "sold all"]].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + " " + x[1]; });
+        tag("p", "", "On " + day(L.fd, 1) + ": " + (fu[0] || "None") + " of the " + fu[1] + " slow funds that we read for this stock owned " + (!fu[0] && fu[6] ? "more than a very small amount of it" : "it") + ". " + (did.length ? "In that quarter " + did.join(", ").replace(/, ([^,]*)$/, " and $1") + "." : fu[6] ? "" : "None of them bought or sold it in that quarter."), fe);
+        if (fu[5]) { var fw = tag("ul", "who", null, fe), fi = tag("li", "", null, fw); tag("b", "", "Owned it at the end", fi); tag("span", "", fu[5], fi); }
+        if (fu[6]) { var fz = tag("li", "", null, fe.querySelector(".who") || tag("ul", "who", null, fe)); tag("b", "", "Very small amount", fz); tag("span", "", fu[6] + " (not in the count)", fz); }
+        tag("p", "cn", L.fl, fe); var fl = tag("a", "go", "Open FUNDS", fe.querySelector("header")); fl.href = "#funds";
+      }
       if (s === "valued") { gr.children[4].classList.add("own"); deep(p, got[t]); }
       var list = hits.length && hits.indexOf(r) >= 0 ? hits : L.rows, i = list.indexOf(r), nb = [list[(i - 1 + list.length) % list.length], list[(i + 1) % list.length]], pn = tag("p", "pn", null, p), ln = function (a, b) { tag("a", "", b, pn).href = "#" + a; }; ln(g(nb[0], "t").toLowerCase(), "Previous: " + g(nb[0], "t")); ln("watch", "Watchlist"); ln(g(nb[1], "t").toLowerCase(), "Next: " + g(nb[1], "t"));
       $("#main").append(p); made.push(id); return p;
