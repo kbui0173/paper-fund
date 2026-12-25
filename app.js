@@ -177,7 +177,7 @@
   var got = {}, wait = {};
   window.PF = function (t, f) {
     var line = function (a, g, v) { var d = [a], u = Date.parse(a); for (var i = 0; i < g.length; i++) { u += g[i] * 864e5; d.push(new Date(u).toISOString().slice(0, 10)); } return { d: d, v: v }; };
-    var o = f.d ? line(f.d, f.g, f.v) : {}; if (f.w) o.w = line.apply(0, f.w); if (f.m) o.m = line.apply(0, f.m); o.c = f.c; if (!f.d) Watch.fill(t, o); got[t] = o;
+    var o = f.d ? line(f.d, f.g, f.v) : {}; if (f.w) o.w = line.apply(0, f.w); if (f.m) o.m = line.apply(0, f.m); o.c = f.c; o.h = f.h; if (!f.d) Watch.fill(t, o); got[t] = o; if (o.h) Watch.deep(t, o);
   };
   function need(t, done) {
     if (got[t] || !D.files[t]) { done(got[t]); return; } if (wait[t]) { wait[t].push(done); return; } wait[t] = [done];
@@ -213,7 +213,7 @@
       if (K.growth != null && K.gb === K.basis) add("Sales growth", (K.growth < 0 ? "\u2212" : "+") + Math.abs(K.growth).toFixed(0) + "%", year + " against the year before");
       if (K.nm != null) add("Profit margin", K.nm.toFixed(0) + "%", K.nm > 0 ? M.trim() + (M.length > 3 ? " " : "") + K.nm.toFixed(0) + " of profit from each " + M + "100 of sales" : "it loses money now");
       if (K.pfcf) add("Price to free cash flow", K.pfcf.toFixed(1), "free cash: what is left after costs and investment");
-      if (K.roic != null) add("Return on capital (ROIC)", K.roic.toFixed(0) + "%", "yearly profit on the money that it uses");
+      if (K.roic != null) add("Return on capital (ROIC)", K.roic.toFixed(0) + "%", "yearly profit on the money that it uses" + (K.own ? ", from our first test" : ""));
       add("Dividend", K.dy ? K.dy.toFixed(2) + "%" : "None", K.dy ? "cash paid in the last 12 months, one-time payments too" : "in the last 12 months");
       if (K.hi) add("High and low, 1 year", usd(K.hi, 0) + " / " + usd(K.lo, 0), "closing prices");
       tag("p", "cn", "Prices of " + day(K.day, 1) + ". Profit and sales of the " + year + (c.adr ? ". Each US share stands for " + c.adr + " ordinary shares" : "") + ".", box); return;
@@ -240,7 +240,7 @@
         bars(plot, V, col, line, show, line || ch.f ? show : function (v) { return v ? money(v, 1) : M + "0"; }, R, name, long, lab, Q);
       });
       
-      foot.textContent = "Source: " + NAME + "\u2019s own reports to the US SEC (Securities and Exchange Commission). The newest one is of " + day(c.filed, 1) + ". " + (both || Q ? "" : M !== "$" || c.adr ? "It gives the SEC full numbers once a year, so there are no quarters here. " : "Some quarters are not available in our source, so we show full years only. ") + (c.fin ? "For a bank or an insurer, cash flow, cash and debt do not mean the same as for other companies, so we leave them out. " : "Free cash flow is the cash from the business minus the cash for buildings, machines and software. " + (c.y.concat(c.q).some(function (r) { return r[10] != null; }) ? "Cash includes investments that it can sell fast. Debt has no rent contracts in it. " : "We leave out its cash and debt, because our source gives only a part of them. ")) + (M === "$" ? "" : "The numbers are in " + ({ "\u20ac": "euros", "NT$": "Taiwan dollars" }[M] || "the company\u2019s own currency") + (c.adr ? ", and EPS is for one ordinary share" : "") + ".");
+      foot.textContent = "Source: " + NAME + (/\u2019s$|\x27s$/.test(NAME) ? "" : "\u2019s") + " own reports to the US SEC (Securities and Exchange Commission). The newest one is of " + day(c.filed, 1) + ". " + (both || Q ? "" : M !== "$" || c.adr ? "It gives the SEC full numbers once a year, so there are no quarters here. " : "Some quarters are not available in our source, so we show full years only. ") + (c.fin ? "For a bank or an insurer, cash flow, cash and debt do not mean the same as for other companies, so we leave them out. " : "Free cash flow is the cash from the business minus the cash for buildings, machines and software. " + (c.y.concat(c.q).some(function (r) { return r[10] != null; }) ? "Cash includes investments that it can sell fast. Debt has no rent contracts in it. " : "We leave out its cash and debt, because our source gives only a part of them. ")) + (M === "$" ? "" : "The numbers are in " + ({ "\u20ac": "euros", "NT$": "Taiwan dollars" }[M] || "the company\u2019s own currency") + (c.adr ? ", and EPS is for one ordinary share" : "") + ".");
       var tw = tag("div", "tw", null, tb), ta = tag("table", "", null, tw), tr = tag("tr", "", null, tag("thead", "", null, ta)), hs = [["Sales", "rev"], ["Net profit", "ni"], ["EPS", "eps"], ["Free cash flow", "fcf"], ["Cash", "cash"], ["Debt", "debt"]].filter(function (h) { return R.some(function (r) { return r[I[h[1]]] != null; }); }); tag("th", "", Q ? "Quarter to" : "Year", tr); hs.forEach(function (h) { tag("th", "n", h[0], tr); });
       var bo = tag("tbody", "", null, ta); R.slice().reverse().forEach(function (r) { var q = tag("tr", "", null, bo); tag("td", "", Q ? day(r[0], 1) : name(r), q).dataset.h = Q ? "Quarter to" : "Year"; hs.forEach(function (h) { var v = r[I[h[1]]]; tag("td", "n", v == null ? "" : h[1] === "eps" ? per(v) : money(v, 1), q).dataset.h = h[0]; }); });
     }
@@ -273,7 +273,7 @@
   /* ---------- the Watchlist: all stocks of the bank. The list and each company load only when a reader asks for them */
   var Watch = (function () {
     var L = null, I = {}, ix = {}, wait = null, made = [], hits = [], st = { q: "", sec: "", st: "", by: "mcap", up: false, n: 60 }, body, more, ready = false, me = { y: 0 };
-    var ST = [["", "All companies"], ["follow", "Followed", "ok", "\u2713", "We have a value for it, and we look at the price each day."], ["held", "Held by the fund"], ["passed", "Passed the quick check", "mid", "\u25CB", "It passed the first check. It waits for a full value."], ["valued", "Valued, no buy price", "mid", "\u2013", "We valued it in full. There is no price that we would pay now."], ["not", "Checked, not now", "mid", "\u2013", "It does not pass our first check now. We look again later."], ["other", "Needs another method", "mid", "?", "Our value method does not fit this kind of business."], ["same", "Second share class", "mid", "=", "This is a second kind of share of a company that is already here."], ["todo", "Not checked yet", "mid", "\u00B7", "We have not checked this company yet."]];
+    var ST = [["", "All companies"], ["follow", "Followed", "ok", "\u2713", "We have a value for it, and we look at the price each day."], ["held", "Held by the fund"], ["passed", "Passed the quick check", "mid", "\u25CB", "It passed the first check. It waits for a full value."], ["valued", "Valued, no buy price", "mid", "\u2013", "We valued it in full. It did not pass our quality test, so we do not buy it."], ["not", "Checked, not now", "mid", "\u2013", "It does not pass our first check now. We look again later."], ["other", "New method in work", "mid", "\u2026", "Our present method does not fit this kind of business, so we build another one."], ["same", "Second share class", "mid", "=", "This is a second kind of share of a company that is already here."], ["todo", "Not checked yet", "mid", "\u00B7", "We have not checked this company yet."]];
     var word = {}; ST.forEach(function (s) { word[s[0]] = s; });
     var BY = [["name", "Company"], ["sec", "Sector"], ["px", "Price"], ["d", "1 day"], ["y", "1 year"], ["mcap", "Market value"], ["pe", "P/E"], ["growth", "Sales growth"], ["nm", "Profit margin"], ["st", "Our status"]], rank = {}; ST.forEach(function (s, i) { rank[s[0]] = i; });
     var g = function (r, k) { return r[I[k]]; }, sg = function (x, d) { return (x < 0 ? "\u2212" : x > 0 ? "+" : "") + Math.abs(x).toFixed(d) + "%"; };
@@ -289,7 +289,7 @@
     /* the newest close and the key numbers of a company are in the list, so its own file changes only when the company or the week does */
     me.fill = function (t, o) {
       var r = ix[t.toLowerCase()], d = g(r, "day") || L.day; [o.w, o.m].forEach(function (x) { if (x && x.d[x.d.length - 1] < d) { x.d.push(d); x.v.push(g(r, "px")); } }); if (o.w) { var yd = g(r, "yd"), at = 0; while (at < o.w.d.length && o.w.d[at] < yd) at++; if (yd && at && o.w.d[at] !== yd) { o.w.d.splice(at, 0, yd); o.w.v.splice(at, 0, g(r, "yp")); } o.d = o.w.d; o.v = o.w.v; o.bank = yd || 1; if (o.w.d.length < 262) { if (o.m && o.m.d[0] < o.w.d[0]) { o.w.d.unshift(o.m.d[0]); o.w.v.unshift(o.m.v[0]); } delete o.w; delete o.m; } }
-      if (o.c) o.c.k = { mcap: g(r, "mcap"), pe: g(r, "pe"), ps: g(r, "ps"), pfcf: g(r, "pfcf"), dy: g(r, "dy"), nm: g(r, "nm"), roic: g(r, "roic"), growth: g(r, "growth"), basis: g(r, "basis"), gb: g(r, "basis"), hi: g(r, "hi"), lo: g(r, "lo"), day: d };
+      if (o.c) o.c.k = { mcap: g(r, "mcap"), pe: g(r, "pe"), ps: g(r, "ps"), pfcf: g(r, "pfcf"), dy: g(r, "dy"), nm: g(r, "nm"), roic: g(r, "roic"), own: g(r, "roic") !== g(r, "rox"), growth: g(r, "growth"), basis: g(r, "basis"), gb: g(r, "basis"), hi: g(r, "hi"), lo: g(r, "lo"), day: d };
     };
 
     /* ----- the list */
@@ -327,17 +327,106 @@
     }
 
     /* ----- the page of one company that we do not follow */
+    /* ----- what we think of a company of the bank: our tests with their numbers, the middle of its sector, the case for and against it, and what must change. All numbers are in the list, so they are as new as the list */
+    var MIN = "\u2212", n1 = function (x, d) { return (x < 0 ? MIN : "") + Math.abs(x).toFixed(d); }, pc = function (x, d) { return n1(x, d || 0) + "%"; }, bn = function (x) { return x < 0 ? MIN + bn(-x) : x >= 1000 ? "$" + (x / 1000).toFixed(2) + " trillion" : x < 1 ? "$" + (x * 1000).toFixed(0) + " million" : "$" + x.toFixed(x < 100 && x % 1 ? 1 : 0) + " billion"; };
+    var by = function (x, lim) { return n1(x, x !== lim && n1(x, 1) === n1(lim, 1) ? 2 : 1); }, edge = function (x, lim, n, far) { var s = by(x, lim); return x !== lim && s === n1(lim, 2) || x === lim && far ? (x > lim || x === lim && n > 0 ? "just over " : "just under ") + n1(lim, 1) : s; };  // 1.52 against a limit of 1.5 must not read as 1.5
+    var NAMES = ["size", "roic", "debt", "fcf", "price"];
+    function tests(r) {
+      var c = g(r, "ck"), m = g(r, "miss") || [], K = L.lim; if (!c) return [];
+      var num = { size: c[2], roic: c[3], debt: c[4], fcf: c[5], price: c[6] }, then = day(c[0], 1), now = c[1] && typeof c[6] === "number" ? c[6] * g(r, "px") / c[1] : null, jump = c[1] ? g(r, "px") / c[1] : 1;
+      var T = { size: ["Size", "What the full company costs. We need more than " + bn(K.size) + ".", bn], roic: ["Return on capital", "Yearly profit on the money that it uses. We need " + K.roic + "% or more.", function (x) { return edge(x, K.roic, -1, bad) + "%"; }],
+        debt: ["Debt", "Debt after cash, against one year of operating profit before depreciation. At most " + K.debt + " times.", function (x) { return x <= 0 ? "More cash than debt" : edge(x, K.debt, 1, bad) + " times"; }], fcf: ["Free cash", "The cash that is left after all costs and investment in one year. It must be above zero.", bn],
+        price: ["Price", "Price against the profit that analysts expect for next year. At most " + K.price + " times.", function (x) { return x === "loss" ? "A loss is expected" : edge(x, K.price, 1, bad) + " times"; }] }, bad;
+      return NAMES.map(function (k) {
+        bad = m.indexOf(k) >= 0; var v = num[k], x = T[k], more = ""; if (k === "price" && now && jump > .5 && jump < 2 && Math.abs(jump - 1) > .05) more = " At the last close it is about " + n1(now, 1) + " times.";
+        return { k: k, ok: v == null && !bad ? null : !bad, v: v, name: x[0], say: x[1] + more, num: v == null ? "No number" : x[2](v), now: now, then: then };
+      });
+    }
+    function mid(r) { return L.mid[g(r, "sec")]; }
+    /* the company against the middle company of its sector: [name, number, middle, is a high number good, words] */
+    function against(r) {
+      var M = mid(r); if (!M) return []; var fin = g(r, "sec") === "Financials", R = [["Sales growth, 1 year", "growth", 1, function (x) { return sg(x, 0); }], ["Net profit from each $100 of sales", "nm", 1, function (x) { return x < 0 ? MIN + "$" + Math.abs(x).toFixed(0) : "$" + x.toFixed(0); }]];
+      if (!fin) R.push(["Return on capital", "rox", 1, function (x) { return pc(x); }], ["Debt against yearly operating profit", "nd", 0, function (x) { return x <= 0 ? "More cash than debt" : n1(x, 1) + " times"; }]);
+      R.push(["Price against the profit of the last 12 months (P/E)", "pe", 0, function (x) { return n1(x, 1) + " times"; }]); if (g(r, "st") === "other") R.push(["Dividend, for each $100 of price", "dy", 1, function (x) { return "$" + x.toFixed(2); }]);
+      return R.map(function (x) { var v = g(r, x[1]), m = M[x[1]]; if (v == null || m == null) return null; var d = v - m, e = Math.abs(d) < Math.max(.3, Math.abs(m) * .05) ? 0 : (d > 0) === !!x[2] ? 1 : -1; if (x[3](v) === x[3](m)) e = 0; return { k: x[1] === "rox" ? "roic" : x[1], name: x[0], v: v, m: m, num: x[3](v), mid: x[3](m), e: e }; }).filter(Boolean);
+    }
+    function short(r) {
+      var s = g(r, "st"), T = tests(r), ok = T.filter(function (x) { return x.ok; }).length, val = g(r, "val"), tv = g(r, "tv");
+      if (tv) return ["Our value, in test", usd(tv[1], 2), "we do not buy from this number"]; if (val) return ["Our middle value", usd(val[1], 2), "it did not pass our quality test, so we do not buy it"];
+      if (s === "other") return ["Our view", "In work", "we build a method for " + L.kinds[g(r, "kind")][0].toLowerCase()]; if (s === "same") return ["Our view", "See " + twin(r), "the same company"]; if (s === "not" && T.length) return ["Our view", "Not now", ok < T.length ? "it passes " + ok + " of our 5 first tests" : "a closer look stopped it"]; return ["Our view", s === "todo" ? "In line" : "In work", word[s][4]];
+    }
+    function twin(r) { var m = /as ([A-Z]+(?:\.[A-Z])?)/.exec((g(r, "why") || [])[0] || ""); return m ? m[1] : "the other share"; }
+    function cases(r, T, A) {
+      var pro = [], con = [], F = {}; T.forEach(function (x) { F[x.k] = x; }); var S = {}; A.forEach(function (x) { S[x.k] = x; }); var in1 = " in " + g(r, "sec"), fcf = F.fcf && typeof F.fcf.v === "number" ? F.fcf.v : null, cap0 = F.size && F.size.v;
+      var put = function (l, w, t) { l.push([w, t]); };
+      if (F.roic && F.roic.v != null) { var q = "It earns " + (pc(F.roic.v, 0) === pc(L.lim.roic, 0) && F.roic.v < L.lim.roic ? F.roic.num : pc(F.roic.v, 0)) + " a year on the money that it uses. We need " + L.lim.roic + "%."; if (F.roic.ok) put(pro, 5, q); else put(con, 5, F.roic.v < 0 ? "It loses money on the capital that it uses: " + pc(F.roic.v, 0) + " in the last year." : q); }
+      else if (S.roic && S.roic.e) put(S.roic.e > 0 ? pro : con, 4, "It earns " + S.roic.num + " a year on the money that it uses. The middle company" + in1 + " earns " + S.roic.mid + ".");
+      if (S.growth && S.growth.e) put(S.growth.e > 0 ? pro : con, 4, S.growth.v < 0 ? "Its sales fell " + pc(-S.growth.v, S.growth.v > -1 ? 1 : 0) + " in one year. The middle company" + in1 + " had " + S.growth.mid + "." : "Its sales grew " + pc(S.growth.v, S.growth.v < 1 ? 1 : 0) + " in one year. The middle company" + in1 + " had " + S.growth.mid + ".");
+      if (S.nm && S.nm.e) put(S.nm.e > 0 ? pro : con, 3, S.nm.v < 0 ? "It made a loss in the last 12 months." : "It keeps " + S.nm.num + " of profit from each $100 of sales. The middle company" + in1 + " keeps " + S.nm.mid + ".");
+      if (F.debt && F.debt.v != null) { if (F.debt.v <= 0) put(pro, 4, "It has more cash than debt, so a bad year does not put it in danger fast."); else if (!F.debt.ok) put(con, 4, "Its debt is " + F.debt.num + " its yearly operating profit before depreciation. Our limit is " + L.lim.debt + ". High debt makes a bad year worse."); else put(pro, 1, "Its debt is low: " + F.debt.num + " its yearly operating profit before depreciation."); }
+      else if (g(r, "st") === "other" && S.nd && S.nd.e) put(S.nd.e > 0 ? pro : con, 2, "Its debt is " + (S.nd.v <= 0 ? "smaller than its cash" : S.nd.num + " its yearly operating profit") + ". The middle company" + in1 + " has " + (S.nd.m <= 0 ? "more cash than debt" : S.nd.mid) + ".");
+      if (F.price) { if (F.price.v === "loss") put(con, 5, "Analysts expect a loss for next year, so there is no profit to pay for."); else if (F.price.v != null) { if (F.price.ok) put(pro, 3, "Its price is " + F.price.num + " the profit of next year. Our limit for a first look is " + L.lim.price + "."); else put(con, 5, "Its price is " + F.price.num + " the profit of next year. A buyer at this price needs very good news for years."); } }
+      else if (S.pe && S.pe.e) put(S.pe.e > 0 ? pro : con, 3, "Its price is " + S.pe.num + " its yearly profit. The middle company" + in1 + " costs " + S.pe.mid + ".");
+      if (fcf != null) { if (fcf <= 0) put(con, 5, "More cash goes out than comes in: " + bn(fcf) + " of free cash in the last year."); else if (cap0 && fcf / cap0 > .06) put(pro, 4, "Its free cash of one year is " + pc(100 * fcf / cap0, 1) + " of the price of the full company. That is much."); }
+      if (S.dy && S.dy.e) put(S.dy.e > 0 ? pro : con, 1, S.dy.v ? "It pays a dividend of " + S.dy.num + " a year for each $100 of price. The middle company" + in1 + " pays " + S.dy.mid + "." : "It pays no dividend.");
+      if (g(r, "y") != null && g(r, "y") <= -25) put(con, 3, "Its price fell " + pc(-g(r, "y"), 0) + " in one year. We must know why before we call it cheap.");
+      (g(r, "st") === "not" || g(r, "st") === "valued" ? g(r, "why") || [] : []).forEach(function (w) { put(con, 9, w); });
+      var top = function (l) { return l.map(function (x, i) { return [x[0], i, x[1]]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).slice(0, 5).map(function (x) { return x[2]; }); }; return [top(pro), top(con)];
+    }
+    function change(r, T) {
+      var out = [], c = g(r, "ck"); T.forEach(function (x) {
+        if (x.ok !== false) return; var K = L.lim;
+        if (x.k === "price") out.push(x.v === "loss" ? "Analysts expect a profit for next year again, and the price is at most " + K.price + " times this profit." : "The price falls to about " + usd(c[1] * K.price / x.v, 2) + ", or the profit forecast for next year rises " + pc(100 * (x.v / K.price - 1), 0) + ". The price at our check was " + usd(c[1], 2) + ".");
+        if (x.k === "roic") out.push("Its return on capital rises from " + x.num + " to " + K.roic + "% or more."); if (x.k === "debt") out.push(x.v == null || x.v < 0 ? "Its debt falls to at most " + K.debt + " times its yearly operating profit before depreciation." : "Its debt falls from " + x.num.replace(" times", "") + " to " + n1(K.debt, 1) + " times its yearly operating profit before depreciation.");
+        if (x.k === "fcf") out.push("More cash comes in than goes out in a full year."); if (x.k === "size") out.push("The full company becomes worth more than " + bn(K.size) + ". At our check it was worth " + x.num + ".");
+      }); return out.concat(g(r, "need") || []);
+    }
+    function marks(par, L2, cls) { var u = tag("ul", "tst " + cls, null, par); L2.forEach(function (x) { var li = tag("li", x[0], null, u), w = tag("span", "", x[1], li); tag("small", "", x[2], w); tag("b", "", x[3], li); tag("em", "", x[4], li); }); return u; }
+    function think(r, pan, gr) {
+      var s = g(r, "st"), T = tests(r), A = against(r), ok = T.filter(function (x) { return x.ok; }).length, no = T.filter(function (x) { return x.ok === false; }), val = g(r, "val"), tv = g(r, "tv"), M = mid(r), own = pan("What we think of it", "w12"), P = function (t, c) { return tag("p", c || "", t, own); }, k = s === "other" ? L.kinds[g(r, "kind")] : null, on = g(r, "on"), ag = g(r, "again"), nx = g(r, "next");
+      if (s === "same") { var o = twin(r), q = P("This is a second kind of share of a company that is already here. ", "dv"); P("Both shares own the same business. Read our view on the page of ").append((function () { var a = document.createElement("a"); a.href = "#" + o.toLowerCase(); a.textContent = o; return a; })(), "."); }
+      else if (k) {
+        P(tv ? "Our new method gives " + usd(tv[1], 2) + " a share. It is in test, and we do not buy from this number." : "We build another way to value it.", "dv"); P(k[1]); P(k[2]); if (tv) bar(own, tv, g(r, "px"), "In test, " + day(tv[3], 1) + (tv[4] ? ". How sure we are: " + tv[4] : "") + "." + (tv[5] ? " What would make it more exact: " + tv[5] : ""));
+      } else if (val) {
+        var far = 100 * (g(r, "px") / val[1] - 1); P("We think that one share is worth about " + usd(val[1], 2) + ", but we do not buy it.", "dv"); P("The last close of " + usd(g(r, "px"), 2) + " is " + (Math.abs(far) < 1 ? "about the same" : pc(Math.abs(far), 0) + (far < 0 ? " under" : " over") + " this middle value") + ". " + (g(r, "why") || []).join(" ")); bar(own, val, g(r, "px"), "From our full study" + (val[3] ? " of " + day(val[3], 1) : "") + ".");
+      } else if (T.length) {
+        P(no.length ? "It passes " + ok + " of our 5 first tests, so we do not buy it now." : "It passes our first tests, but a closer look stopped it.", "dv"); P(no.length ? "A company must pass all five before we spend days on a full study. " + (no.length === 1 ? "One thing stops it: " : "These things stop it: ") + no.map(function (x) { return { size: "its size", roic: "its return on capital", debt: "its debt", fcf: "its cash", price: "its price" }[x.k]; }).join(no.length > 2 ? ", " : " and ") + "." : (g(r, "why") || []).join(" "));
+      } else P(word[s][4], "dv");
+      if (T.length || A.length) {
+        var two = tag("div", "tw2", null, own);
+        if (T.length) { var a = tag("div", "", null, two); tag("h3", "", "Our 5 first tests", a); marks(a, T.map(function (x) { return [x.ok == null ? "na" : x.ok ? "ok" : "bad", x.name, x.say, x.num, x.ok == null ? "\u2013 Not tested" : x.ok ? "\u2713 Passed" : "\u2715 Failed"]; }), "t5"); tag("p", "cn", "Numbers of our check, with the price of " + T[0].then + ".", a); }
+        if (A.length) { var b = tag("div", "", null, two); tag("h3", "", "Against its sector", b); marks(b, A.map(function (x) { return [x.e > 0 ? "ok" : x.e < 0 ? "bad" : "na", x.name, "Middle of the sector: " + x.mid, x.num, x.e > 0 ? "\u25B2 Better" : x.e < 0 ? "\u25BC Weaker" : "= Similar"]; }), "sec"); tag("p", "cn", "The sector is " + g(r, "sec") + ", " + M.n + " companies. In the middle, half of them have a higher number and half a lower one. These numbers come from our own database, worked out in one way for all companies, so they can differ from the numbers of our tests.", b); }
+        if (!T.length || !A.length) two.classList.add("one");
+      }
+      var C = cases(r, T, A), lst = function (n, x, none) { var e = pan(n, "w6"); if (!x.length) { tag("p", "none", none, e); return; } var u = tag("ul", "plain", null, e); x.forEach(function (w) { tag("li", "", w, u); }); };
+      if (s !== "same" && (C[0].length || C[1].length)) { lst("What speaks for it", C[0], "We find no strong number for it in this check."); lst("What speaks against it", C[1], "We find no weak number in this check."); }
+      var need = change(r, T), e = s === "same" ? null : pan(k ? "What we do next" : s === "valued" ? "What must change before we buy" : "What must change before we look again", "w12"), u;
+      if (e) {
+        u = tag(k ? "ol" : "ul", "plain", null, e); (k ? ["Research: we read how others value " + k[0].toLowerCase() + ", and where these ways fail.", "We write the method down before we see any result, so that we cannot bend it to the answer that we like.", "We test it on other companies and other years, and we show a bad result too.", "The team votes, on 8 Jan 2027 at the earliest. Until then a value from it is in test and gives no order."] : s === "valued" ? ["A new study passes all of our quality tests, with numbers from its own reports.", "The price is under the limit that this study then sets."] : need).forEach(function (w) { tag("li", "", w, u); });
+        if (!u.children.length) { u.remove(); tag("p", "none", "The full value comes next.", e); }
+        tag("p", "cn", (on ? "Last check: " + day(on, 1) + ". " : "") + (ag ? "The next check is on " + day(ag, 1) + " at the latest. " : "") + (nx ? "Its next results come on about " + day(nx, 1) + ". " : "") + (g(r, "fd") ? "Its newest report in our data is of " + day(g(r, "fd"), 1) + ". " : "") + "This is the state of a paper-money test, and not advice to buy or sell.", e);
+      }
+    }
+    function bar(par, v, px, note) {
+      var mx = Math.max(v[2], px) * 1.06, w = function (x) { return (100 * x / mx).toFixed(1) + "%"; }, b = tag("div", "val", null, par), i = function (c, l, wd) { var e = tag("i", c, null, b); e.style.left = w(l); if (wd) e.style.width = w(wd); }, lg = tag("div", "legend", null, par);
+      b.setAttribute("role", "img"); b.setAttribute("aria-label", "Value from " + usd(v[0], 2) + " to " + usd(v[2], 2) + ", middle " + usd(v[1], 2) + ". Last close " + usd(px, 2) + "."); i("vr", v[0], v[2] - v[0]); i("vb", v[1]); i("vp", px);
+      [["k-bar", "Value, " + usd(v[0], 2) + " to " + usd(v[2], 2)], ["k-mid", "Middle case " + usd(v[1], 2)], ["k-dot", "Last close " + usd(px, 2)]].forEach(function (x) { var e = tag("span", "", null, lg); tag("i", x[0], null, e); e.append(x[1]); }); tag("p", "cn", note, par);
+    }
+
+    /* the full view of a studied company, made by the same program as the pages of the stocks that we follow */
+    function deep(p, o) { var a = p.querySelector(".own"); if (!a || !o || !o.h || p.dataset.deep) return; p.dataset.deep = 1; a.insertAdjacentHTML("afterend", o.h); a.querySelectorAll(".val,.legend").forEach(function (x) { x.remove(); }); }
+    me.deep = function (t, o) { var p = document.getElementById("p-" + t.toLowerCase()); if (p) deep(p, o); };
+
     me.page = function (want) {
       var r = ix[want]; if (!r) return null; var t = g(r, "t"), s = g(r, "st"), id = "p-" + want, S = word[s], d = g(r, "day") || L.day, move = g(r, "d");
       while (made.length > 7) { var x = document.getElementById(made.shift()); if (x && x !== cur) x.remove(); }
-      var p = document.createElement("section"); p.className = "page stock"; p.id = id; p.dataset.code = t; p.dataset.bank = 1; p.setAttribute("aria-labelledby", "h-" + want); var ph = tag("div", "ph", null, p), h = tag("h1", "", g(r, "name"), ph); h.id = "h-" + want; h.tabIndex = -1; if (/[^ ]{13}/.test(g(r, "name"))) h.className = "lw"; var lead = tag("p", "lead", null, ph); lead.append(sign(s), S[4]);
-      var dl = tag("dl", "facts", null, p), fact = function (a, b, c) { var e = tag("div", "", null, dl); tag("dt", "", a, e); var v = tag("dd", "", b, e); if (c) tag("small", "", c, v); }; fact("Last close", usd(g(r, "px"), 2), (move == null ? "" : sg(move, 1) + " in 1 day, ") + day(d)); fact("In 1 year", g(r, "y") == null ? "Not available" : sg(g(r, "y"), 0), g(r, "y") == null ? "" : "against the same day last year"); fact("Our buy price", "Not set", s === "valued" ? "valued, but it did not pass" : "we have not worked out a value"); fact("Next company results", g(r, "next") ? day(g(r, "next"), 1) : "Not available", g(r, "next") ? g(r, "sure") ? "date from the company" : "our guess, from the date of last year" : ""); fact("Stock code", t, g(r, "ind") || g(r, "sec"));
+      var p = document.createElement("section"); p.className = "page stock"; p.id = id; p.dataset.code = t; p.dataset.bank = 1; p.setAttribute("aria-labelledby", "h-" + want); var ph = tag("div", "ph", null, p), h = tag("h1", "", g(r, "name"), ph); h.id = "h-" + want; h.tabIndex = -1; if (/[^ ]{13}/.test(g(r, "name"))) h.className = "lw"; var lead = tag("p", "lead", null, ph); var TT = tests(r); lead.append(sign(s), s === "not" && TT.length && TT.every(function (x) { return x.ok; }) ? "It passes our first tests, but a closer look stopped it. We look again later." : S[4]);
+      var dl = tag("dl", "facts", null, p), fact = function (a, b, c) { var e = tag("div", "", null, dl); tag("dt", "", a, e); var v = tag("dd", "", b, e); if (c) tag("small", "", c, v); }; fact("Last close", usd(g(r, "px"), 2), (move == null ? "" : sg(move, 1) + " in 1 day, ") + day(d)); fact("In 1 year", g(r, "y") == null ? "Not available" : sg(g(r, "y"), 0), g(r, "y") == null ? "" : "against the same day last year"); fact.apply(0, short(r)); fact("Next company results", g(r, "next") ? day(g(r, "next"), 1) : "Not available", g(r, "next") ? g(r, "sure") ? "date from the company" : "our guess, from the date of last year" : ""); fact("Stock code", t, g(r, "ind") || g(r, "sec"));
       var gr = tag("div", "grid", null, p), pan = function (n, c) { var e = tag("section", "p " + c, null, gr); tag("h2", "", n, tag("header", "", null, e)); return e; }, co = function (n, k, c) { var e = tag("div", "", null, pan(n, c)); e.dataset.co = k; e.dataset.t = t; tag("p", "none", "The numbers load now.", e); };
       var ch = tag("div", "chart", null, pan("Price", "w12")); ch.dataset.chart = "stock"; ch.dataset.t = t; tag("p", "none", "Last close " + usd(g(r, "px"), 2) + ", " + day(d, 1) + ".", ch);
       if (g(r, "f") && g(r, "f") !== 1) D.files[t] = "w/" + want + ".js?v=" + g(r, "f"); co("What the company does", "about", "w5"); co("Key numbers", "key", "w7"); co("Sales, profit and cash", "nums", "w12");
-      var our = pan("What we think of it", "w12"), why = g(r, "why"), val = g(r, "val"); tag("p", "", S[4], our); if (s === "not" || s === "other" || s === "same") { var ul = tag("ul", "plain", null, our); why.forEach(function (w) { tag("li", "", w, ul); }); }
-      if (val) tag("p", "", "Our value for each share: " + usd(val[1], 2) + " in the middle case, " + usd(val[0], 2) + " in the weak case and " + usd(val[2], 2) + " in the strong case" + (val[3] ? ", from our work of " + day(val[3], 1) : "") + ". It did not pass our quality test, so we set no buy price.", our);
-      var on = g(r, "on"), ag = g(r, "again"); tag("p", "cn", (on ? "Last check: " + day(on, 1) + ". " : "") + (ag ? "We look again from " + day(ag, 1) + ". " : "") + "This is the state of a paper-money test, and not advice to buy or sell.", our);
+      think(r, pan, gr); var ev = g(r, "ev"); if (ev) { var we = pan("World events that touch it", "w12"), wu = tag("ul", "dead", null, we); ev.forEach(function (x) { var li = tag("li", "", null, wu); tag("b", "", day(x[0]) + ": " + x[1], li); tag("span", "", x[2], li); }); var wl = tag("a", "go", "Open WORLD", we.querySelector("header")); wl.href = "#world"; }
+      if (s === "valued") { gr.children[4].classList.add("own"); deep(p, got[t]); }
       var list = hits.length && hits.indexOf(r) >= 0 ? hits : L.rows, i = list.indexOf(r), nb = [list[(i - 1 + list.length) % list.length], list[(i + 1) % list.length]], pn = tag("p", "pn", null, p), ln = function (a, b) { tag("a", "", b, pn).href = "#" + a; }; ln(g(nb[0], "t").toLowerCase(), "Previous: " + g(nb[0], "t")); ln("watch", "Watchlist"); ln(g(nb[1], "t").toLowerCase(), "Next: " + g(nb[1], "t"));
       $("#main").append(p); made.push(id); return p;
     };
