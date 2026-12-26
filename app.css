@@ -152,6 +152,11 @@ td:last-child,th:last-child{padding-right:0}
 .mini ul{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:3px;font-size:13.5px}.mini li{display:flex;align-items:center;gap:9px}.mini li strong{margin-left:auto;font:500 14px var(--m);font-stretch:78%}.ma,.mb,.mc{width:12px;height:12px;border-radius:2px;flex:none;background:var(--ba)}.mb{background:var(--sp)}.mc{background:var(--bc)}
 .minis{--ba:#969e25;--bc:#d9825a}.ba{fill:var(--ba)}.ba.new{fill:var(--fundh)}.bb{fill:var(--sp)}.bx{fill:var(--bad)}.la,.lb,.lc{fill:none;stroke:var(--ba);stroke-width:2;stroke-linejoin:round}.lb{stroke:var(--sp)}.lc{stroke:var(--bc)}.da{fill:var(--ba)}.db{fill:var(--sp)}.dc{fill:var(--bc)}.hl{fill:#e9f3cf14}
 @media(max-width:1100px){.minis{grid-template-columns:1fr 1fr}}@media(max-width:899px){.knum{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:640px){.minis{grid-template-columns:1fr}.knum{grid-template-columns:1fr 1fr}.knum>div:last-child{grid-column:auto!important}.pq{width:100%}}
+/* the money flow (Sankey) */
+.sk{position:relative;--p:#b3bd3a;--c:#d9825a;touch-action:pan-y}.sk svg{display:block}.skl{position:absolute;font-size:13.5px;line-height:1.3;cursor:default;width:max-content}.skl b{display:block;font-weight:500;color:var(--t2)}.skl span{font:500 14px/1.35 var(--m);font-stretch:78%;color:var(--t1);white-space:nowrap}
+.skl.fl{display:flex;gap:8px;align-items:baseline;line-height:20px;white-space:nowrap}.skl.fl span{font-size:13px}.skl.fl b,.skl.fl span,.skl.up b,.skl.up span{background:color-mix(in srgb,var(--g1) 78%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px}.skl.up b{width:fit-content}
+.skb{opacity:.4;transition:opacity .15s}.skb.i,.skn.i{fill:var(--sp)}.skb.p,.skn.p{fill:var(--p)}.skb.c,.skn.c{fill:var(--c)}.sk .skb.c{opacity:.48}.sk.on .skb.c:not(.hi){opacity:.16}.sk.on .skb.hi{opacity:.7}.skb.n,.skn.n{fill:var(--t2)}.skb.l,.skn.l{fill:var(--bad)}.sl0{fill:var(--bad)}.sl1{fill:#7c2f1c}.skg{stroke:var(--line2);fill:none}
+.sk.on .skb{opacity:.16}.sk.on .skl:not(.hi){opacity:.6}.skt{white-space:normal;max-width:min(300px,100%);z-index:4}.skt p{display:block!important}.skt b{display:block}.skf{margin-top:18px;max-width:86ch}
 .pn{display:flex;justify-content:space-between;gap:12px;padding:18px var(--pad)}.pn a{padding:10px 0}
 
 /* crash */
