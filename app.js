@@ -191,27 +191,55 @@
     var f = function (v) { return Math.abs(v - 100) < 2 ? usd(v, 2) : usd(Math.round(v), 0); }, A = Z.slice().sort(function (a, b) { return b[2] - a[2]; }), t = A[0], same = A.filter(function (z) { return f(z[2]) === f(t[2]); }).map(function (z) { return z[0]; }), nm = same.length > 1 ? same.slice(0, -1).join(", ") + " and " + same[same.length - 1] : same[0];
     if (A.length < 2) return "$100 became " + f(t[2]) + " " + say; if (same.length === A.length) return "They did the same: $100 became " + f(t[2]) + " " + say; return nm + (t[2] < 99.995 ? " fell least: $100 became " : " did best: $100 became ") + f(t[2]) + " " + say;
   };
-  /* what we think one share is worth, next to the price. The words come first and each mark has its name and its number beside it, so nobody needs a legend */
+  /* what we think one share is worth, next to the price: one card. The price is always the line "You pay $100", so all cards read the same way: left of the line you get less than you pay, right of it you get more */
   var Worth = (function () {
-    var me = {};
+    var me = {}, WORD = [[">", "Expensive"], ["=", "Fair"], ["<", "Cheap"], ["?", "Not clear"]];
     me.cash = function (l) { var a = l.filter(function (x) { return x != null; }), d = Math.min.apply(0, a) < 10 || a.some(function (x, i) { return a.some(function (y, j) { return j > i && Math.abs(x - y) > .004 && Math.round(x) === Math.round(y); }); }) ? 2 : 0; return function (x) { return usd(d ? x : Math.round(x), d); }; };
-    me.say = function (v, p, no) { var f = me.cash(v.concat(p)); return [p > v[2] || p < v[0] ? (p > v[2] ? "Too expensive" : "Cheap") + (no ? ", if our value is right" : "") : "Not clear: the price is inside our range", "The price is " + f(p) + ". We think it is worth " + f(v[0]) + " to " + f(v[2]) + "." + (v[0] > 0 && p >= v[0] && p <= v[2] && v[2] / v[0] >= 2.5 ? " That is a wide range: the high case is " + (v[2] / v[0]).toFixed(1) + " times the low case." : "")]; };
-    /* o: v = [low, middle, high], p = the price or another number to compare with, f = how to write a number, flag = the name of p, c = class of the bar */
-    me.draw = function (box, o) {
-      var W = 0, v = o.v, all = v.concat(o.p == null ? [] : o.p, o.lim ? o.lim : []), lo = Math.min.apply(0, all), hi = Math.max.apply(0, all), n = ["Low", "Middle", "High"].map(function (k, i) { return k + " case " + o.f(v[i]); }), lim = o.lim;
-      box.classList.add("vq"); box.setAttribute("role", "img"); box.setAttribute("aria-label", (o.p == null ? "" : o.flag + " " + o.f(o.p) + ". ") + n.join(". ") + "." + (lim ? " The most we pay " + usd(lim, 2) + "." : ""));
+    /* 0 = the price is over our range, 1 = inside it, 2 = under it */
+    me.side = function (v, p) { return p > v[2] ? 0 : p < v[0] ? 2 : 1; }; me.word = function (i) { return WORD[i][1]; }; me.sign = function (i) { return WORD[i][0]; };
+    /* the answer that we give. Inside the range it is "Fair" only when the range is narrow enough and the way to value it has passed our tests. 3 = not clear */
+    me.ans = function (v, p, test) { var i = me.side(v, p); return i === 1 && (test || !(v[0] > 0) || v[2] / v[0] >= 2) ? 3 : i; };
+    me.why = function (v, p, test) { var i = me.side(v, p), wide = !(v[0] > 0) || v[2] / v[0] >= 2, T = " This way to value it is still in test."; return i === 0 ? "The price is over our whole range." + (test ? T : "") : i === 2 ? "The price is under our whole range." + (test ? T : "") : wide ? "The price is inside our range, but the range is too wide for a clear answer" + (v[0] > 0 ? ": the high case is " + (v[2] / v[0]).toFixed(1) + " times the low case." : ".") : test ? "The price is inside our range, but this way to value it is still in test." : "The price is inside our range. This is about the price only, not about how good the company is."; };
+    /* the value for each $100 of price. A number that only rounds to 100 keeps its decimals, so that "$100" always means the price itself */
+    me.per = function (x, p) { var k = 100 * x / p, d = 0; if (k !== 100 && Math.round(k) === 100) d = 2; return usd(+k.toFixed(d), d); };
+    /* the picture. o: v = [low, our case, high], z = the number to compare with (or null), lo and hi = the ends of the scale, f = how to write a number, flag = the name of z, less and more = the words left and right of it, say = the picture in words */
+    me.gauge = function (box, o) {
+      var W = 0, v = o.v, z = o.z; box.classList.add("vc-g"); box.setAttribute("role", "img"); box.setAttribute("aria-label", o.say); if (z == null) box.classList.add("nz");
       function paint() {
-        W = box.clientWidth; if (!W) return; box.textContent = ""; box.classList.toggle("nop", o.p == null); box.classList.toggle("lim", !!lim); var x = function (k) { return 7 + (W - 14) * (hi > lo ? (k - lo) / (hi - lo) : .5); }, add = function (c, l, w, t) { var e = tag("span", c, t, box); e.style.left = l + "px"; if (w) e.style.width = w + "px"; return e; }, put = function (e, l) { e.style.left = Math.max(0, Math.min(W - e.offsetWidth, l)) + "px"; };
-        var a = x(v[0]), m = x(v[1]), b = x(v[2]); add("q-b " + (o.c || ""), a, Math.max(3, b - a)); if (o.p != null) { add("q-p", x(o.p) - 1); var fl = add("q-f", 0, 0, o.flag + " "); tag("b", "", o.f(o.p), fl); put(fl, x(o.p) - fl.offsetWidth / 2); }
-        var l = add("q-t r2", 0, 0, n[0]), h = add("q-t r2", 0, 0, n[2]), wide = l.offsetWidth + h.offsetWidth + 16;
-        if (b - a >= wide) { put(l, a + 5); put(h, b - 5 - h.offsetWidth); add("q-e", a); add("q-e", b - 1); add("q-m", m - 1); var t = add("q-t r1", 0, 0, n[1]); put(t, m < (a + b) / 2 ? m + 6 : m - 6 - t.offsetWidth); }
-        else { l.remove(); h.remove(); add("q-m s", m - 1); var t1 = add("q-t r1", 0, 0, "We think " + o.f(v[0]) + " to " + o.f(v[2])), t2 = add("q-t r2", 0, 0, n[1]); [t1, t2].forEach(function (e) { put(e, (a + b) / 2 - e.offsetWidth / 2); }); }
-        if (lim) { add("q-l", x(lim) - 1.5); var t3 = add("q-t r0", 0, 0, "The most we pay "); tag("b", "", usd(lim, 2), t3); var c0 = x(lim) - t3.offsetWidth / 2; if (b - a >= wide && m > c0 - 4 && m < c0 + t3.offsetWidth + 4) c0 = m > x(lim) ? m - 6 - t3.offsetWidth : m + 6; put(t3, c0); }
+        W = box.clientWidth; if (!W) return; box.textContent = ""; var x = function (k) { return 10 + (W - 20) * (k - o.lo) / (o.hi - o.lo); }, add = function (c, l, w, t) { var e = tag("span", c, t, box); e.style.left = l + "px"; if (w != null) e.style.width = w + "px"; return e; }, put = function (e, l) { l = Math.max(0, Math.min(W - e.offsetWidth, l)); e.style.left = l + "px"; return l; };
+        var a = x(v[0]), m = x(v[1]), b = Math.max(a + 12, x(v[2])), c = z == null ? null : x(z);
+        if (c == null) { add("g-z", 0, W); add("g-b", a, b - a); } else { add("g-z lo", 0, c); add("g-z hi", c, W - c); if (a < c) add("g-b lo" + (b > c ? " cut" : ""), a, Math.min(b, c) - a); if (b > c) add("g-b hi" + (a < c ? " cut" : ""), Math.max(a, c), b - Math.max(a, c)); }
+        var tiny = b - a < 30; if (tiny) m = Math.max(a + 5, Math.min(b - 5, m)); add("g-m" + (tiny ? " s" : ""), m - (tiny ? 4 : 8), tiny ? 8 : 16);
+        if (c != null) {
+          add("g-l", c - 1, 2); var fl = add("g-f", 0, null, o.flag), l = put(fl, c - fl.offsetWidth / 2), r = l + fl.offsetWidth;
+          for (var i = 0; i < o.less.length; i++) { var e1 = add("g-w", 0, null, o.less[i]), e2 = add("g-w", 0, null, o.more[i]); if (e1.offsetWidth + 8 <= l && e2.offsetWidth + 8 <= W - r) { put(e1, 0); put(e2, W); break; } e1.remove(); e2.remove(); }
+        }
+        if (o.bare) return;
+        var t1 = add("g-t", 0, null, o.f(v[0])), t2 = add("g-t", 0, null, o.f(v[2])), p1 = put(t1, a - t1.offsetWidth / 2), p2 = put(t2, b - t2.offsetWidth / 2); if (p1 + t1.offsetWidth + 8 > p2) { t2.remove(); t1.textContent = o.f(v[0]) + " to " + o.f(v[2]); p1 = (a + b) / 2 - t1.offsetWidth / 2; if (c != null && b < c && p1 + t1.offsetWidth > c - 6) p1 = Math.max(0, c - 6 - t1.offsetWidth); put(t1, p1); }
       }
       paint(); new ResizeObserver(function () { if (box.clientWidth !== W) paint(); }).observe(box);
     };
-    /* a page of a stock has the words already. Here the picture comes under them */
-    me.all = function (root) { $$("[data-worth]", root).forEach(function (b) { if (b._q) return; b._q = 1; var n = b.dataset.worth.split(",").map(Number); me.draw(b, { v: n.slice(0, 3), p: n[3], lim: n[4], f: me.cash(n.slice(0, 4)), flag: "Price today" }); }); };
+    me.cells = function (par, L) { var u = tag("dl", "vc-n", null, par); L.forEach(function (x) { var d = tag("div", x[2] || "", null, u); tag("dt", "", x[0], d); tag("dd", "", x[1], d); }); return u; };
+    /* the end of the scale that a group of cards shares */
+    me.top = function (L) { return Math.max.apply(0, [130].concat(L.map(function (x) { return 100 * x.v[2] / x.p; }))) * 1.05; };
+    /* one card. o: v, p, good = our case is a good case and no middle case, lim = the most that we pay, hi = the shared end of the scale, head = the name (an element), warn = [short mark, sentences] */
+    me.card = function (box, o) {
+      var v = o.v, p = o.p, i = me.ans(v, p, o.test), f = me.cash(v.concat(p)), mid = o.good ? "Good case" : "Middle case", per = function (x) { return me.per(x, p); }; box.textContent = ""; box.classList.add("vc", "vc-" + i);
+      var h = tag("div", "vc-h", null, box); if (o.head) h.append(o.head); else tag("span", "vc-p", "Price today " + f(p), h); var w = tag("b", "vc-v", null, h); tag("i", "", WORD[i][0], w).setAttribute("aria-hidden", "true"); w.append(WORD[i][1]);
+      tag("p", "vc-q", "Our estimate of the value, for each $100 of price", box); var q = tag("p", "vc-a", null, box); tag("b", "", per(v[0]), q); q.append(" to "); tag("b", "", per(v[2]), q); tag("p", "vc-s", me.why(v, p, o.test), box);
+      me.gauge(tag("div", "", null, box), { v: v.map(function (x) { return Math.max(0, 100 * x / p); }), z: 100, lo: 0, hi: o.hi || me.top([o]), f: function (x) { return per(x * p / 100); }, flag: "Price $100", less: ["Worth less", "Less"], more: ["Worth more", "More"], say: "The price is $100. We think the value is " + per(v[0]) + " to " + per(v[2]) + ", and " + per(v[1]) + " in our " + mid.toLowerCase() + "." });
+      tag("p", "vc-k", "For one share", box); me.cells(box, [["Price today", f(p), "px"], ["Low case", f(v[0])], [mid, f(v[1]), "mid"], ["High case", f(v[2])]].concat(o.lim ? [["The most we pay", usd(o.lim, 2), "all"]] : []));
+      if (o.mark) { var k = tag("p", "vc-w", null, box); tag("i", "", "!", k).setAttribute("aria-hidden", "true"); k.append(o.mark); }
+      if (o.warn) { var d = tag("details", "vc-t", null, box), s = tag("summary", "", null, d); tag("i", "", "!", s).setAttribute("aria-hidden", "true"); tag("span", "", o.warn[0], s); tag("em", "", "Why", s); tag("p", "", o.warn[1], d); }
+    };
+    /* the return that we expect of a fund: the same picture, next to the S&P 500 fund */
+    me.range = function (box, o) {
+      var v = o.v, all = v.concat(o.p == null ? [] : o.p), a = Math.min.apply(0, all), b = Math.max.apply(0, all), g = (b - a) * .12 || 1, n = ["Low", "Middle", "High"]; box.classList.add("vc", "vc-0r");
+      me.gauge(tag("div", "", null, box), { v: v, z: o.p, lo: a - g, hi: b + g, f: o.f, flag: o.flag + (o.p == null ? "" : " " + o.f(o.p)), less: ["Less"], more: ["More"], bare: 1, say: (o.p == null ? "" : o.flag + " " + o.f(o.p) + ". ") + n.map(function (k, i) { return k + " case " + o.f(v[i]); }).join(". ") + "." });
+      me.cells(box, n.map(function (k, i) { return [k + " case", o.f(v[i]), i === 1 ? "mid" : ""]; })).classList.add("n3");
+    };
+    /* a page of a stock carries the numbers in the block, with the same answer in words for a reader without this program */
+    me.all = function (root) { $$("[data-worth]", root).forEach(function (b) { if (b._q) return; b._q = 1; var n = b.dataset.worth.split(",").map(Number); me.card(b, { v: n.slice(0, 3), p: n[3], lim: n[4], good: b.dataset.good === "1", mark: b.dataset.mark || "" }); }); };
     return me;
   })();
   function charts(p) {
@@ -501,7 +529,7 @@
         var d = tag("td", cl(k), null, e), x = g(r, k); d.dataset.h = head(k);
         if (k === "name") { me.cmp.button(t, d); var a = tag("a", "", null, d); a.href = "#" + t.toLowerCase(); tag("b", "", t, a); a.append(" "); tag("span", "", x, a); var nt = note(r); if (nt) tag("em", nt[0], nt[1], a); return; }
         if (k === "vk") { [1, 2].forEach(function (b) { if (x & b) { var q = tag("em", "", null, d); tag("i", "", "!", q).setAttribute("aria-hidden", "true"); q.append(MK[b]); } }); return; }
-        if (k === "vr" && x) { tag("b", "", COL.vr[3](x), d); tag("small", "", "middle " + usd(x[1], 0), d); return; }
+        if (k === "vr" && x) { tag("b", "", COL.vr[3](x), d); tag("small", "", (g(r, "vk") & 1 ? "good case " : "middle ") + usd(x[1], 0), d); return; }
         if (/^f[eg]$/.test(k) && x != null) { var fy = g(r, "fy"), yr = fy[0] && (k === "fe" ? fy[0] : fy[0].replace(/\d+$/, function (n) { return +n + 1; })); tag("b", "", (fy[1] ? "about " : "") + (fy[1] && k === "fe" ? usd(x, 0) : COL[k][3](x)), d); if (yr) tag("small", "", "in " + yr, d); return; }
         if (k === "st") { d.append(sign(x)); return; } if (TEXT.test(k)) { d.textContent = x ? k === "len" ? big1(x.replace(/ \(.*/, "")) : x : "n/a"; if (!x) d.classList.add("na"); return; }
         d.textContent = x != null ? COL[k][3](x) : k === "pe" && (g(r, "nm") < 0 || g(r, "loss")) ? "Loss" : "n/a"; if (d.textContent === "n/a") d.classList.add("na"); if (/^(d|y|r1|r3|r5)$/.test(k) && x != null && Math.abs(x) >= .05) d.classList.add(x > 0 ? "up" : "dn");
@@ -616,9 +644,9 @@
       var s = g(r, "st"), T = tests(r), A = against(r), ok = T.filter(function (x) { return x.ok; }).length, no = T.filter(function (x) { return x.ok === false; }), val = g(r, "val"), tv = g(r, "tv"), M = mid(r), own = pan("What we think of it", "w12"), P = function (t, c) { return tag("p", c || "", t, own); }, k = s === "other" ? L.kinds[g(r, "kind")] : null, on = g(r, "on"), ag = g(r, "again"), nx = g(r, "next");
       if (s === "same") { var o = twin(r), q = P("This is a second kind of share of a company that is already here. ", "dv"); P("Both shares own the same business. Read our view on the page of ").append((function () { var a = document.createElement("a"); a.href = "#" + o.toLowerCase(); a.textContent = o; return a; })(), "."); }
       else if (k) {
-        P(tv ? "Our new method gives " + range(tv) + " a share. It is in test, and we do not buy from this number." : "We build another way to value it.", "dv"); P(k[1]); P(k[2]); if (tv) { bar(own, tv, g(r, "px"), "In test, " + day(tv[3], 1) + (tv[4] ? ". How sure we are: " + tv[4] : "") + "."); if (tv[5]) fold(own, "What this number can and cannot say", tv[5]); }
+        P(tv ? "Our new method gives " + range(tv) + " a share. It is in test, and we do not buy from this number." : "We build another way to value it.", "dv"); P(k[1]); P(k[2]); if (tv) { bar(own, tv, g(r, "px"), "In test, " + day(tv[3], 1) + (tv[4] ? ". How sure we are: " + tv[4] : "") + ".", false, "In test", true); if (tv[5]) fold(own, "What this number can and cannot say", tv[5]); }
       } else if (val) {
-        var far = 100 * (g(r, "px") / val[1] - 1); P("We think that one share is worth " + range(val) + ", but we do not buy it.", "dv"); if (g(r, "vk")) { var vm = tag("p", "vk", null, own); [1, 2].forEach(function (b) { if (g(r, "vk") & b) { var q = tag("em", "", null, vm); tag("i", "", "!", q).setAttribute("aria-hidden", "true"); q.append(b === 1 ? "This is a good case, not a middle case." : "Not trusted yet" + (Math.abs(far) >= 15 ? ": our middle case is far from the price, and we have no proof that the market is wrong." : ": it needs a very good future, and we have no proof that this will come.")); } }); } P("The last close of " + usd(g(r, "px"), 2) + " is " + (Math.abs(far) < 1 ? "about the same" : pc(Math.abs(far), 0) + (far < 0 ? " under" : " over") + " our middle case, " + usd(val[1], 2)) + ". " + (g(r, "why") || []).join(" ")); bar(own, val, g(r, "px"), "From our full study" + (val[3] ? " of " + day(val[3], 1) : "") + ".");
+        var far = 100 * (g(r, "px") / val[1] - 1); P("We think that one share is worth " + range(val) + ", but we do not buy it.", "dv"); if (g(r, "vk")) { var vm = tag("p", "vk", null, own); [1, 2].forEach(function (b) { if (g(r, "vk") & b) { var q = tag("em", "", null, vm); tag("i", "", "!", q).setAttribute("aria-hidden", "true"); q.append(b === 1 ? "This is a good case, not a middle case." : "Not trusted yet" + (Math.abs(far) >= 15 ? ": our " + (g(r, "vk") & 1 ? "good" : "middle") + " case is far from the price, and we have no proof that the market is wrong." : ": it needs a very good future, and we have no proof that this will come.")); } }); } P("The last close of " + usd(g(r, "px"), 2) + " is " + (Math.abs(far) < 1 ? "about the same" : pc(Math.abs(far), 0) + (far < 0 ? " under" : " over") + " our " + (g(r, "vk") & 1 ? "good" : "middle") + " case, " + usd(val[1], 2)) + ". " + (g(r, "why") || []).join(" ")); bar(own, val, g(r, "px"), "From our full study" + (val[3] ? " of " + day(val[3], 1) : "") + ".", g(r, "vk") & 1, MARKS(g(r, "vk")));
       } else if (T.length) {
         P(no.length ? "It passes " + ok + " of our 5 first tests, so we do not buy it now." : ok < T.length ? "None of our 5 first tests failed, but we have no sure number for " + (T.length - ok === 1 ? "one of them." : T.length - ok + " of them.") : "It passes our first tests, but a closer look stopped it.", "dv"); P(no.length ? "A company must pass all five before we spend days on a full study. " + (no.length === 1 ? "One thing stops it: " : "These things stop it: ") + no.map(function (x) { return { size: "its size", roic: "its return on capital", debt: "its debt", fcf: "its cash", price: "its price" }[x.k]; }).join(no.length > 2 ? ", " : " and ") + "." + (ok + no.length < T.length ? " For " + (T.length - ok - no.length === 1 ? "one more test" : T.length - ok - no.length + " more tests") + " we have no sure number today." : "") : (g(r, "why") || []).join(" "));
       } else P(word[s][4], "dv");
@@ -638,12 +666,13 @@
       }
     }
     function fold(par, n, t) { var e = tag("details", "more", null, par); tag("summary", "", n, e); tag("p", "", t, e); }
-    function bar(par, v, px, note) {
-      v = v.slice(0, 3); var w = Worth.say(v, px), e = tag("div", "vw1", null, par); tag("p", "va", w[0], e); tag("p", "", w[1], e); Worth.draw(tag("div", "", null, e), { v: v, p: px, f: Worth.cash(v.concat(px)), flag: "Price today" }); tag("p", "cn", note, par);
+    function MARKS(k) { return [k & 1 ? "A good case, not a middle case" : "", k & 2 ? "Not trusted yet" : ""].filter(Boolean).join(". "); }
+    function bar(par, v, px, note, good, mark, test) {
+      if ($("[data-worth]", par.closest(".page"))) return; Worth.card(tag("div", "", null, tag("div", "vw1", null, par)), { v: v.slice(0, 3), p: px, good: good, mark: mark, test: test }); tag("p", "cn", note, par);
     }
 
     /* the full view of a studied company, made by the same program as the pages of the stocks that we follow */
-    function deep(p, o) { var a = p.querySelector(".own"); if (!a || !o || !o.h || p.dataset.deep) return; p.dataset.deep = 1; a.insertAdjacentHTML("afterend", o.h); a.querySelectorAll(".vw1").forEach(function (x) { x.remove(); }); Worth.all(p); }
+    function deep(p, o) { var a = p.querySelector(".own"); if (!a || !o || !o.h || p.dataset.deep) return; p.dataset.deep = 1; a.insertAdjacentHTML("beforebegin", o.h); a.querySelectorAll(".vw1").forEach(function (x) { x.remove(); }); Worth.all(p); }
     me.deep = function (t, o) { var p = document.getElementById("p-" + t.toLowerCase()); if (p) deep(p, o); };
 
     me.page = function (want) {
@@ -662,7 +691,7 @@
         if (fu[6]) { var fz = tag("li", "", null, fe.querySelector(".who") || tag("ul", "who", null, fe)); tag("b", "", "Very small amount", fz); tag("span", "", fu[6] + " (not in the count)", fz); }
         tag("p", "cn", L.fl, fe); var fl = tag("a", "go", "Open FUNDS", fe.querySelector("header")); fl.href = "#funds";
       }
-      if (s === "valued") { gr.children[4].classList.add("own"); deep(p, got[t]); }
+      if (s === "valued") { [].filter.call(gr.children, function (e) { return e.querySelector("h2").textContent === "What we think of it"; })[0].classList.add("own"); deep(p, got[t]); }
       near(p, r); $("#main").append(p); made.push(id); return p;
     };
 
@@ -716,7 +745,7 @@
     }
     /* the return that we expect, low to high, and the middle that we expect of the S&P 500 fund */
     function guess(par, V, t) {
-      var sp = V.sp != null && t !== "VOO" && V.y > 1; Worth.draw(tag("div", "", null, par), { v: V.n, p: sp ? V.sp : null, f: function (x) { return pc(x, 1); }, flag: "S&P 500 fund" });
+      var sp = V.sp != null && t !== "VOO" && V.y > 1; Worth.range(tag("div", "", null, par), { v: V.n, p: sp ? V.sp : null, f: function (x) { return pc(x, 1); }, flag: "S&P 500 fund" });
     }
     /* each calendar year: a bar to the left for a loss and to the right for a gain, and the other fund in the same year */
     function years(box, r, o, R, q) {
@@ -792,7 +821,22 @@
       var nam = function (a) { return a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0]; };
       function all1(X) {
         X.forEach(function (x) { var r = x.r; x.fund = !!WHAT[g(r, "pt")]; x.px = g(r, "px"); x.pub = x.px && (g(r, "ty") !== "out" || !!(D.own && D.own[x.t])); x.K = keys(r, x.px ? g(r, "day") || L.day : g(r, "pday")); x.K.mcap = g(r, "mcap"); if (!x.px) { x.K.ps = g(r, "cps"); x.nd = g(r, "cnd"); } else { x.K.roic = g(r, "rox"); x.nd = g(r, "nd"); } x.O = D.own && D.own[x.t] || {}; x.vk = x.O.vk || g(r, "vk") || 0; x.tr = g(r, "tr"); x.C = x.o.c || null; x.V = L.more && L.more.views[x.t] || null; var v = g(r, "vr"), tv = g(r, "tv"); x.val = v && v[0] != null ? v.slice(0, 3) : tv && tv[0] != null ? tv.slice(0, 3) : null; x.tv = !(v && v[0] != null) && !!x.val; x.nf = !x.val && !!x.O.nf; if (x.nf) x.val = x.O.nf; x.T = g(r, "ck") ? tests(r) : []; x.A = x.px && !x.fund ? against(r) : []; });
-        box.textContent = ""; bars1(); growth1(X); worth1(X); sales1(X); table1(X); bars1();
+        box.textContent = ""; bars1(); first1(X); growth1(X); worth1(X); sales1(X); table1(X); bars1();
+      }
+      /* the first look: five answers, and all names next to each other */
+      function first1(X) {
+        var e = pan1("At a glance"), G = tag("div", "gl" + (X.length > 3 ? " m" : ""), null, e), line = function () { return tag("div", "", null, G); }; G.style.setProperty("--n", X.length); G.setAttribute("role", "table"); G.setAttribute("aria-label", "Five answers for each name");
+        var cell = function (d, c) { var x = tag("div", c || "", null, d); x.setAttribute("role", "cell"); return x; }, row2 = function (n, f, hi) {
+          var V = X.map(f), z = V.map(function (v) { return v && v[1] != null ? v[1] : null; }), y = z.filter(function (v) { return v != null; }), P = V.filter(function (v) { return v && v[1] != null; }).map(function (v) { return v[5] || ""; }), best = hi && y.length > 1 && P.every(function (v) { return v === P[0]; }) ? Math[hi > 0 ? "max" : "min"].apply(0, y) : null; if (!V.some(function (v) { return v && v[1] != null; })) return; if (y.every(function (v) { return v === best; })) best = null; var d = line(); d.setAttribute("role", "row"); var h = tag("div", "gn", n, d); h.setAttribute("role", "rowheader");
+          V.forEach(function (v, i) { var c = cell(d, best != null && z[i] === best ? "up" : ""); if (!v || v[1] == null) { tag("small", "", X[i].fund && v !== 0 ? "A fund" : v && v[0] || "No number", c); return; } if (v[2] != null) { var s = tag("span", "gv x" + v[2], null, c); tag("i", "", Worth.sign(v[2]), s).setAttribute("aria-hidden", "true"); s.append(v[0]); if (v[3]) tag("small", "", v[3], c); } else tag("b", "", v[0], c); if (v[4]) tag("small", "", v[4], c); if (best != null && z[i] === best) tag("small", "", hi > 0 ? "highest" : "lowest", c); });
+        };
+        var h = line(); h.setAttribute("role", "row"); var z = tag("div", "gn", "", h); z.setAttribute("role", "columnheader"); z.textContent = "The newest numbers"; X.forEach(function (x) { var c = cell(h, ""), a = tag("a", "hd", null, c); c.setAttribute("role", "columnheader"); a.href = "#" + x.t.toLowerCase(); tag("i", "k-c" + x.k, null, a); tag("b", "", x.t, a); tag("small", "", nice(x.t), a); });
+        var M9 = X.length > 3, fy = function (x, k) { var b = (k === "growth" ? x.K.gb : x.K.basis) || ""; return [b === "FY" ? "last full year" : "", b]; }, K9 = function (k, f) { return function (x) { var v = x.K[k]; return v == null ? null : [f(v), v, null, "", fy(x, k)[0], fy(x, k)[1]]; }; };
+        row2("Cheap or expensive?", function (x) { if (!x.val) return x.fund ? null : ["No estimate yet"]; var i = Worth.ans(x.val, x.px, x.tv); return [Worth.word(i), i, i, x.nf ? "not final" : x.tv ? "in test" : x.vk & 2 ? "not trusted yet" : ""]; });
+        row2("Return in 1 year, with dividends", function (x) { var v = x.px ? x.tr && x.tr[1] : g(x.r, "r1"); return v == null ? 0 : [sg(v, M9 ? 0 : 1), v]; }, 1);
+        row2("Growth of sales, last 12 months", K9("growth", function (v) { return sg(v, 0); }), 1);
+        row2("Profit from each $100 of sales, last 12 months", K9("nm", function (v) { return (v < 0 ? MIN : "") + "$" + Math.round(Math.abs(v)); }), 1);
+        row2("Price for each $1 of yearly profit", function (x) { var v = x.K.pe; return v == null || v <= 0 ? x.fund ? null : [x.K.nm < 0 || x.K.loss ? "Loss" : "No number"] : [usd(v, M9 || v >= 100 ? 0 : 2), v, null, "", fy(x, "pe")[0], fy(x, "pe")[1]]; }, -1);
       }
       /* one line for each name. All lines start at $100 on the same day, and only days that all names have are used */
       function growth1(X) {
@@ -807,17 +851,22 @@
       var far1 = function (off) { return off >= 100 ? n1(1 + off / 100, 1) + " times" : Math.round(Math.abs(off)) + "% " + (off > 0 ? "over" : "under"); };
       function worth1(X) {
         var V = X.filter(function (x) { return x.val && x.pub; }); if (!V.length) return; var rest = X.filter(function (x) { return V.indexOf(x) < 0; });
-        var e = pan1("Is it cheap or expensive?", "w12", "What we think one share is worth, next to its price. Each bar has its own scale. The middle case needs our forecasts to come true, so it is not a promise."), u = tag("ul", "cvb", null, e); V.forEach(function (x) {
-          var li = tag("li", "", null, u), a = tag("a", "", null, li), w = Worth.say(x.val, x.px, x.vk & 2 || x.tv || x.nf), off = 100 * (x.val[1] / x.px - 1), y = []; a.href = "#" + x.t.toLowerCase(); tag("i", "k-c" + x.k, null, a); a.append(x.t); tag("span", "", nice(x.t), a); tag("p", "va", w[0], li); tag("p", "", w[1], li); Worth.draw(tag("div", "", null, li), { v: x.val, p: x.px, f: Worth.cash(x.val.concat(x.px)), flag: "Price today", c: "b-c" + x.k });
-          if (x.vk & 2) y.push("We do not trust this value yet: " + (Math.abs(off) >= 15 ? "our middle case is " + far1(off) + " the price, and we have no proof that the market is wrong." : "it needs a very good future, and we have no proof that this will come.")); else if (x.vk & 1) y.push("Look out: our middle case needs a very good future, not a usual one.");
-          if (x.tv) y.push("This way to value it has not passed our tests, so we buy nothing from it."); if (x.nf) y.push("Our sums are not final."); if (y.length) { var h1 = y[0].match(/^(We do not trust this value yet:|Look out:)/), pv = tag("p", "vy", null, li); if (h1) { tag("b", "", h1[0], pv); y[0] = y[0].slice(h1[0].length); } pv.append(y.join(" ")); }
+        var e = pan1("Is it cheap or expensive?", "w12"), S3 = [[], [], [], []], hi = Worth.top(V.map(function (x) { return { v: x.val, p: x.px }; })); V.forEach(function (x) { S3[Worth.ans(x.val, x.px, x.tv)].push(nice(x.t)); });
+        tag("p", "va", S3.map(function (l, i) { return l.length ? Worth.word(i) + ": " + (nam(l) + ".").replace("..", ".") : ""; }).filter(Boolean).join(" "), e); tag("p", "sub", "The price today against our own estimate of the value. It can be wrong, and it is not a promised return.", e);
+        var u = tag("ul", "cvb", null, e); V.forEach(function (x) {
+          var a = tag("a", "vc-l"), off = 100 * (x.val[1] / x.px - 1), good = !!(x.vk & 1), m = [], y = []; a.href = "#" + x.t.toLowerCase(); tag("i", "k-c" + x.k, null, a); tag("b", "", x.t, a); tag("span", "", nice(x.t), a);
+          if (good) { m.push("A good case, not a middle case"); y.push("Our good case needs profit to grow about as fast as in the best quarter of similar companies. That can happen, but a usual future gives a lower value."); }
+          if (x.vk & 2) { m.push("Not trusted yet"); y.push(Math.abs(off) >= 15 ? "Our " + (good ? "good" : "middle") + " case is " + far1(off) + " the price, and we have no proof that the market is wrong." : "It needs a very good future, and we have no proof that this will come."); }
+          if (x.tv) { m.push("In test"); y.push("This way to value it has not passed our tests, so we buy nothing from it."); }
+          if (x.nf) { m.push("Not final"); y.push("Our sums are not final."); }
+          Worth.card(tag("div", "", null, tag("li", "", null, u)), { v: x.val, p: x.px, good: good, hi: hi, test: !!x.tv, head: a, warn: m.length ? [m.join(". "), y.join(" ")] : null });
         });
-        tag("p", "cn", "Price today: the last close, " + day(L.day, 1) + "." + (rest.length ? " Not in this chart, because we show no value for: " + nam(rest.map(function (x) { return x.t; })) + "." : ""), e);
+        tag("p", "cn", "Price today: the last close, " + day(L.day, 1) + "." + (rest.length ? " We show no value for: " + nam(rest.map(function (x) { return x.t; })) + "." : ""), e);
       }
       /* sales and profit by year, for the names with company numbers */
       function sales1(X) {
         var S = X.filter(function (x) { return x.C && x.C.y && x.C.y.length > 1; }); if (S.length < 2) return; var by1 = function (x) { var m = {}; x.C.y.forEach(function (r) { m[r[1]] = r; }); return m; }, Y = S.map(by1), ys = {}; Y.forEach(function (m) { for (var y in m) ys[y] = 1; }); ys = Object.keys(ys).sort(); var last1 = Y.map(function (m) { return Object.keys(m).sort().pop(); }), end1 = last1.slice().sort()[0], newer = S.filter(function (x, i) { return last1[i] > end1; }), cut1 = newer.length && ys[ys.length - 1] - end1 <= 1; if (cut1) ys = ys.filter(function (y) { return y <= end1; });
-        var e = pan1("Whose sales grew, and who keeps the most?", "w12"), g2 = tag("div", "tw2", null, e), rev = S.map(function (x, i) { return ys.map(function (y) { var r = Y[i][y]; return r && r[3] > 0 ? r[3] / (r[11] || 1) : null; }); }), ok = S.map(function (x, i) { return i; }).filter(function (i) { return rev[i].filter(function (v) { return v != null; }).length > 1; });
+        var e = pan1("Sales and profit", "w12"), g2 = tag("div", "tw2", null, e), rev = S.map(function (x, i) { return ys.map(function (y) { var r = Y[i][y]; return r && r[3] > 0 ? r[3] / (r[11] || 1) : null; }); }), ok = S.map(function (x, i) { return i; }).filter(function (i) { return rev[i].filter(function (v) { return v != null; }).length > 1; });
         var b0 = Math.max.apply(0, ok.map(function (i) { return rev[i].findIndex(function (v) { return v != null; }); })), a = tag("div", "", null, g2); tag("h3", "", "Whose sales grew most?", a);
         /* the answer over a chart: the best name in the last year that all of them have */
         var win = function (par, yy, L, fm, f) { for (var i = yy.length - 1; i >= 0; i--) if (L.every(function (s) { return s.v[i] != null; })) break; if (i < 0) return; var A = L.slice().sort(function (p, q) { return q.v[i] - p.v[i]; }), w = A.filter(function (s) { return fm(s.v[i]) === fm(A[0].v[i]); }); tag("p", "va", f(nam(w.map(function (s) { return s.t; })), A[0].v[i], yy[i], w.length), par); }, dol = function (v) { return (v < 0 ? MIN : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"); };
@@ -853,10 +902,10 @@
         var s1 = function (v) { return sg(v, 1); }, TR = ["ytd", "r1", "r3", "r5", "r10", "fall", "f5", "beta", "vol"], back1 = function (x, k) { return x.px ? x.tr && x.tr[TR.indexOf(k)] : g(x.r, k); }, end1 = function (x) { return x.px ? x.tr && x.tr[9] || g(x.r, "day") || L.day : g(x.r, "day") || L.more && L.more.day || L.day; }, brief = function (x, n) { var s = x.o.w || x.o.d && x.o; return !s || s.d[0] > Chart.back(s.d[s.d.length - 1], 12 * n); }, gone1 = function (x, n) { return g(x.r, "wait") ? "Waits for a check" : g(x.r, "young") || n && brief(x, n) ? "Too short" : "No number"; };
         /* returns and falls: always with the income put back in, for all names, so they compare */
         var ret = function (k, n) { return function (x) { var v = back1(x, k); return v == null ? gone1(x, n) : [s1(v), v, "", v, "", end1(x)]; }; }, drop = function (k, n) { return function (x) { var v = back1(x, k); return v == null ? gone1(x, n) : [pc(v, Math.abs(v) < .95 && v ? 1 : 0), v, "", null, "", end1(x)]; }; };
-        var none1 = function (x, w) { return x.fund ? "Not for a fund" : g(x.r, "st") === "same" ? "See " + twin(x.r) : w || "No value yet"; }, V1 = function (i) { return function (x) { return x.val ? [usd(x.val[i], 0), null] : none1(x); }; }, rel = function (i) { return function (x) { if (!x.val || !x.px) return none1(x); var v = 100 * (x.val[i] / x.px - 1); return [sg(v, 0), v, "", v]; }; };
+        var none1 = function (x, w) { return x.fund ? "Not for a fund" : g(x.r, "st") === "same" ? "See " + twin(x.r) : w || "No value yet"; }, V1 = function (i) { return function (x) { return x.val ? [usd(x.val[i], 0), null, i === 1 && x.vk & 1 ? "a good case" : ""] : none1(x); }; }, rel = function (i) { return function (x) { if (!x.val || !x.px) return none1(x); var v = 100 * (x.val[i] / x.px - 1); return [sg(v, 0), v, i === 1 && x.vk & 1 ? "a good case" : "", v]; }; };
         var few = X.some(function (x) { return x.C && x.C.cur !== "$"; }), was1 = X.filter(function (x) { return x.C && x.C.was; }), first = function (t, n) { return (t.match(/.*?[.!?](?= [A-Z]|$)/g) || [t]).slice(0, n).join("").trim(); }, own1 = function (x, k) { var p = g(x.r, "f") === 1 ? document.getElementById("p-" + x.t.toLowerCase()) : null; if (!p && x.o.h) { p = new DOMParser().parseFromString(x.o.h, "text/html").body; } var l = p && $('[data-k="' + k + '"] li', p); return l ? l.textContent.trim() : ""; },
           cs = X.map(function (x) { return x.px && !x.fund ? cases(x.r, x.T, x.A) : [[], []]; }), of = function (i) { return function (x) { if (g(x.r, "st") === "same") return "See " + twin(x.r) + ", the same company"; var w = own1(x, i ? "risk" : "pro"), l = cs[X.indexOf(x)][i]; return w ? [w] : l.length ? [l[0]] : x.fund ? "See our view of the fund" : x.px ? "No clear point yet" : "Not judged yet"; }; };
-        var SEC = [
+        var MID = X.some(function (x) { return x.val && x.vk & 1; }) ? "Middle or good case" : "Middle case", SEC = [
           ["What it is", [
             ["Kind", "", function (x) { var r = x.r; return [x.fund ? WHAT[g(r, "pt")] + ": " + g(r, "foll") : [g(r, "ind") || g(r, "sec"), g(r, "cty") && g(r, "cty") !== "United States" ? g(r, "cty") : ""].filter(Boolean).join(", ")]; }, "", 1],
             ["Market value", "Of a fund: its size", function (x) { return x.K.mcap ? [cap(x.K.mcap), x.K.mcap] : "No number"; }]]],
@@ -865,7 +914,7 @@
             ["This year", "With the income put back in", ret("ytd"), "highest"], ["1 year", "", ret("r1", 1), "highest"], ["3 years, each year", "Average", ret("r3", 3), "highest"], ["5 years, each year", "Average", ret("r5", 5), "highest"], ["10 years, each year", "Average", ret("r10", 10), "highest"]]],
           ["What we think it is worth", [
             ["Our status", "", function (x) { return [x.fund || !g(x.r, "st") ? g(x.r, "vd") ? g(x.r, "vd") : "Not judged yet" : word[g(x.r, "st")][1]]; }, "", 1],
-            ["Our quality test", "The full test of a study", function (x) { var w = (g(x.r, "why") || [])[0] || "", q = x.O.q; return x.fund ? "Not for a fund" : q != null ? [q ? "\u2713 Passed" : "\u2715 Failed", null, "", q ? 1 : -1] : g(x.r, "st") === "valued" ? /cannot be measured/.test(w) ? ["Not com\u00ADplete", null, "one test has no number"] : ["\u2715 Failed", null, "", -1] : "Not done"; }], ["Low case", "Value of one share", V1(0)], ["Middle case", "", V1(1)], ["High case", "", V1(2)], ["Low case against the price", "", rel(0)], ["Middle case against the price", "", rel(1)],
+            ["Our quality test", "The full test of a study", function (x) { var w = (g(x.r, "why") || [])[0] || "", q = x.O.q; return x.fund ? "Not for a fund" : q != null ? [q ? "\u2713 Passed" : "\u2715 Failed", null, "", q ? 1 : -1] : g(x.r, "st") === "valued" ? /cannot be measured/.test(w) ? ["Not com\u00ADplete", null, "one test has no number"] : ["\u2715 Failed", null, "", -1] : "Not done"; }], ["Low case", "Value of one share", V1(0)], [MID, "", V1(1)], ["High case", "", V1(2)], ["Low case against the price", "", rel(0)], [MID + " against the price", "", rel(1)],
             ["Look out", "", function (x) { return !x.val ? none1(x) : x.tv ? ["The method is in test. We do not buy from this value."] : x.nf || x.vk ? [(x.nf ? "Our sum is not final. " : "") + [1, 2].filter(function (b) { return x.vk & b; }).map(function (b) { return MK[b] + "."; }).join(" ")] : ["No mark"]; }, "", 1],
             ["Profit forecast, a share", "", function (x) { var v = x.nf ? x.O.fe : g(x.r, "fe"), y = (x.nf ? x.O.fy : g(x.r, "fy")) || []; return v == null ? none1(x, "Not collected yet") : [(y[1] ? "about " : "") + usd(v, y[1] ? 0 : 2), null, y[0] ? "in " + y[0] : ""]; }], ["Growth after that, each year", "", function (x) { var v = x.nf ? x.O.fg : g(x.r, "fg"); return v == null ? none1(x, "Not collected yet") : [sg(v, 1), v]; }],
             ["The most we pay", "", function (x) { return D.lim[x.t] ? [usd(D.lim[x.t], D.lim[x.t] >= 1000 ? 0 : 2)] : none1(x, "No limit set"); }],
