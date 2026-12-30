@@ -495,3 +495,13 @@ p{text-wrap:pretty}
 .kq small{font-size:14px;font-weight:400;margin-left:8px;color:var(--t2)}.kq a{min-width:0}.kt tbody tr:not(.me){cursor:pointer}@media(hover:hover){.kt tbody tr:not(.me):hover td{background:var(--g2)}}
 .why{display:flex;flex-direction:column;box-sizing:border-box}.why>b{flex:none}.why dl{overflow-y:auto;min-height:0;outline:0}
 .kq button{padding-inline:0}
+/* WATCH: our value for each company of the index */
+.p table.wl td.c-ow b{font-weight:600;white-space:nowrap}.p table.wl td.c-ow small{display:block;font:12px/1.35 var(--s);color:var(--t2);text-align:right;white-space:normal;max-width:150px;margin-left:auto}
+@media(min-width:621px) and (max-width:1000px){.p table.wl:has(th.c-ow) :is(.c-d,.c-y,.c-pe):not(.by),.p table.wl:has(th.c-ow):has(th.by:is(.c-d,.c-y,.c-pe,.h1,.h2,.h3)) .c-mcap{display:none}.p table.wl:has(th.c-ow) :is(.c-d,.c-y,.c-pe).by{display:table-cell}.p table.wl:has(th.c-ow) .c-st .b{white-space:normal;max-width:112px}.p table.wl .c-st .b i{flex:none}}
+@media(min-width:621px) and (max-width:720px){.p table.wl:has(th.c-ow) .c-mcap:not(.by){display:none}}
+@media(min-width:1001px) and (max-width:1239px){.p table.wl:has(th.c-ow) :is(.c-d,.h3):not(.by){display:none}}
+@media(min-width:1001px) and (max-width:1439px){.p table.wl:has(th.c-ow) .c-sec:not(.by),.p table.wl:has(th.c-ow):has(th.c-sec.by) :is(.c-d,.c-y){display:none}}
+@media(max-width:620px){.p table.wl:not(.fv) td.c-ow,.p table.wl:not(.fv) td.c-ow.by{display:block;order:1;flex:1 1 100%;margin:0;text-align:left;font-size:14px;padding-left:32px;white-space:normal}.p table.wl:not(.fv) td.c-ow:before,.p table.wl:not(.fv) td.c-ow.by:not(.c-px,.c-name,.c-st):before{display:inline;content:attr(data-h) ": ";font:13px var(--s);color:var(--t2)}.p table.wl td.c-ow small{display:inline;margin-left:8px;font-size:13px}}
+@media(min-width:621px) and (max-width:800px){.p table.wl td.c-ow small{max-width:120px}.p table.wl:has(th.c-ow) :is(td,th).c-st{white-space:normal}}
+@media(min-width:621px) and (max-width:659px){.p table.wl:has(th.c-ow):has(th.c-sec.by) .c-st{display:none}.p table.wl:has(th.c-ow) th button{white-space:normal}.p table.wl:has(th.c-ow) :is(td,th):not(.c-name){padding-left:4px;padding-right:4px}.p table.wl:has(th.c-ow) .c-st .b{max-width:96px}.p table.wl td.c-ow small{max-width:96px}}
+@media(max-width:620px){.p table.wl:not(.fv) td.c-name{padding-left:32px}}
