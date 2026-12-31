@@ -143,13 +143,19 @@ td:last-child,th:last-child{padding-right:0}
 .cr{display:flex;flex-wrap:wrap;gap:12px 36px}.cr>div{display:grid;gap:1px}.cr b{font:500 24px/1.25 var(--m);font-stretch:78%;letter-spacing:-.04em}.cr span{font:400 13px/1.5 var(--m);font-stretch:78%;color:var(--t2)}.cr .up{color:var(--fundh)}.cr .dn{color:var(--bad)}.cr .cl{font:400 13px/1.4 var(--s);font-stretch:100%;display:flex;gap:8px;align-items:center}
 .rb{display:flex;gap:2px;background:var(--g0);padding:2px}.rb button{min-width:48px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--t2);font:500 13px/1 var(--m);font-stretch:78%}.rb button:hover{background:var(--g3);color:var(--t1)}.rb button[aria-pressed=true]{background:var(--key);color:var(--ink)}
 @media(max-width:640px){.rb{width:100%}.rb button{flex:1;min-width:0;min-height:44px;padding:0}}
+#p-book .book-fills{position:relative;height:0;z-index:1}
+#p-book .book-fills button{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;padding:0;border:3px solid var(--g1);border-radius:50%;background:var(--fundh);color:var(--ink);font:600 12px var(--m)}
+#p-book .book-fills .sell{background:var(--t1)}#p-book .book-fills button:after{content:"";position:absolute;inset:-4px}#p-book .book-fills.wide button:after{inset:-12px}
+#p-book .book-fills .now{z-index:2;outline:2px solid var(--t1);outline-offset:0}
+#p-book .book-fills .fill-detail{max-width:100%;white-space:normal;overflow-wrap:anywhere;width:max-content}
+#p-book .fill-link{stroke:var(--t1);stroke-width:1.5}
 .plot{position:relative;width:100%;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}.plot svg{display:block;position:absolute;inset:0;overflow:visible}
 .plot .ax{font:400 12px var(--m);font-stretch:78%;fill:var(--t2)}.plot .yr{font-weight:600;fill:var(--t1)}.plot .gr{stroke:var(--line);stroke-width:1;shape-rendering:crispEdges}.plot .axl{stroke:var(--line2);stroke-width:1;shape-rendering:crispEdges}
 .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.ln.f{stroke:var(--fundh)}.ln.s{stroke:var(--sp);stroke-width:7}.ln.s.th{stroke-width:4}.fd{fill:var(--fundh)}.sd{fill:var(--sp)}.plot circle{stroke:var(--g1);stroke-width:1.5}
 .ga{stop-color:var(--fundh);stop-opacity:.2}.gb{stop-color:var(--fundh);stop-opacity:0}
 .lm{stroke:var(--t1);stroke-width:1.5;stroke-dasharray:6 5}.xh{stroke:var(--t1);stroke-width:1}
 .tg rect{fill:var(--fundh)}.tg.s rect{fill:var(--sph)}.tg.r rect{fill:var(--g0);stroke:var(--t1);stroke-width:1}.tg text{font:600 12px var(--m);font-stretch:78%;fill:var(--ink)}.tg.r text{fill:var(--t1)}
-.ct{position:absolute;top:2px;z-index:3;pointer-events:none;background:var(--t1);color:var(--ink);padding:8px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px #0007;white-space:nowrap}.ct p{display:flex;gap:8px;align-items:center;max-width:none;margin:2px 0 0!important}.ct strong{font:600 13px var(--m);font-stretch:78%;margin-left:auto}.ct em{font:400 12px var(--m);font-stretch:78%;min-width:52px;text-align:right}
+.ct,#p-book .fill-detail{position:absolute;top:2px;z-index:3;pointer-events:none;background:var(--t1);color:var(--ink);padding:8px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px #0007;white-space:nowrap}.ct p{display:flex;gap:8px;align-items:center;max-width:none;margin:2px 0 0!important}.ct strong{font:600 13px var(--m);font-stretch:78%;margin-left:auto}.ct em{font:400 12px var(--m);font-stretch:78%;min-width:52px;text-align:right}
 .k-r{display:inline-block;width:18px;border-top:2px dashed var(--t1);flex:none}.cr em{font-style:normal;color:var(--t2);font-family:var(--s);font-stretch:100%}
 .k-f,.k-s{display:inline-block;width:18px;height:3px;background:var(--fundh);flex:none}.k-s{height:7px;background:var(--sp)}.ct .k-f{background:#6f7d10}
 .was{margin-bottom:12px;font-size:14px;color:var(--t2);display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px}.was p{max-width:80ch}.was button{min-height:44px;padding:0;border:0;background:none;color:var(--key);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}

@@ -200,9 +200,87 @@
     }
 
     var made = []; setInterval(function () { made.forEach(function (c) { c.say(); }); }, 6e4);  /* a page that stays open keeps the line correct */
+    /* Each fill belongs to a close. Start can have the same date as the first close. */
+    function markFills(layer, fills, days, start, values, x, y, svg, right, bottom, off) {
+      var had = layer.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null; layer.textContent = "";
+      var closes = new Map(), used = [], extra = 0, half = 13, step = right < 700 || matchMedia("(pointer:coarse)").matches ? 44 : 28, lost = 0;  /* a mark is 26 px wide; a finger gets 44 px */
+      days.forEach(function (d, i) { if (start + i) closes.set(d, i); });
+      var detail = tag("div", "fill-detail", null, layer);
+      detail.hidden = true;
+      function hideFill() { detail.hidden = true; $$(".now", layer).forEach(function (e) { e.classList.remove("now"); }); }
+      // Keep the exact point when possible. Stack close fills along the same
+      // date first, then try nearby columns. A full grid gets room above it.
+      function offsets(center, limit, low) {
+        var list = [center];
+        for (var d = step; center + d <= limit - half || center - d >= low + half; d += step) {
+          if (center - d >= low + half) list.push(center - d);
+          if (center + d <= limit - half) list.push(center + d);
+        }
+        return list;
+      }
+      function place(X, Y) {
+        var cx = Math.max(half, Math.min(right - half, X)), cy = Math.min(bottom - half, Y);
+        var rows = offsets(cy, bottom, -extra), best = null, distance = Infinity;
+        for (var a of offsets(cx, right, 0)) {
+          for (var b of rows) {
+            var gap = Math.abs(a - cx) + Math.abs(b - cy);
+            if (gap >= distance) break;
+            if (used.some(function (p) { return Math.abs(a - p.x) < step - 1 && Math.abs(b - p.y) < step - 1; })) continue;
+            best = { x: a, y: b }; distance = gap; break;
+          }
+        }
+        if (!best) { extra += step; best = { x: cx, y: half - extra }; }
+        used.push(best); return best;
+      }
+      // The box stands near its mark, in the free part of the screen: under the menu and over the line at the foot of the page
+      function showDetail(p) {
+        detail.hidden = false; detail.style.left = detail.style.top = "0";
+        var rect = detail.getBoundingClientRect(), w = rect.width, h = rect.height, max = layer.clientWidth - w, zero = layer.getBoundingClientRect().top;
+        var lo = $(".keys").getBoundingClientRect().bottom - zero + 4, hi = $(".foot").getBoundingClientRect().top - zero - 4;
+        if (Math.min(bottom, hi) - Math.max(-extra, lo) >= h) { lo = Math.max(-extra, lo); hi = Math.min(bottom, hi); }
+        // of all free places it takes the one that hides the fewest marks and is nearest to its own mark
+        var spot = null, best = 1 / 0, hits = function (m, a, b, r) { return m.x > a - r && m.x < a + w + r && m.y > b - r && m.y < b + h + r; };
+        [p.x - w / 2, p.x + 18, p.x - w - 18, p.x - 18, p.x + 18 - w, 0, max].concat(used.map(function (m) { return m.x + 18; })).forEach(function (a) {
+          a = Math.max(0, Math.min(max, a));
+          for (var b = lo; b <= Math.max(lo, hi - h); b += 6) {
+            var gap = Math.hypot(Math.max(a - p.x, 0, p.x - a - w), Math.max(b - p.y, 0, p.y - b - h));
+            var n = (hits(p, a, b, 15) ? 1e6 : 0) + used.filter(function (m) { return m !== p && hits(m, a, b, half); }).length * 200 + gap;
+            if (n < best) { best = n; spot = [a, b]; }
+          }
+        });
+        detail.style.left = spot[0] + "px"; detail.style.top = spot[1] + "px";
+      }
+      fills.forEach(function (f) {
+        var i = closes.get(f.d);
+        if (i == null) { if (f.d >= days[0]) lost++; return; }  // a day with no closing value has no point: the note says it, and the table has the trade
+        var X = x(i), Y = y(values[i]), p = place(X, Y);
+        if (p.x !== X || p.y !== Y) el("line", { class: "fill-link", x1: X, y1: Y, x2: p.x, y2: p.y }, svg);
+        var buy = f.side === "Buy", button = tag("button", buy ? "buy" : "sell", buy ? "B" : "S", layer);
+        button.type = "button";
+        button.style.left = p.x + "px"; button.style.top = p.y + "px";
+        var qty = f.qty == null ? "Share count missing" : f.qty + (f.qty === 1 ? " share" : " shares");
+        var price = f.price == null ? "Price missing" : "$" + f.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        var title = day(f.d, true) + " · " + f.side + " " + (f.t || "Stock missing");
+        button.setAttribute("aria-label", title + ", " + qty + " at " + price);
+        function reveal() {
+          off(); hideFill(); button.classList.add("now"); detail.textContent = "";
+          tag("b", "", title, detail); tag("div", "", qty + " at " + price, detail);
+          showDetail(p);
+        }
+        button.onpointerenter = button.onfocus = button.onclick = reveal;
+        button.onpointerleave = function (e) { if (e.pointerType === "mouse") hideFill(); };
+        button.onblur = hideFill;
+        button.onkeydown = function (e) { if (e.key === "Escape") hideFill(); };
+      });
+      layer.style.marginTop = extra + "px"; layer.lost = lost; layer.classList.toggle("wide", step > 28);
+      if (had) $$("button", layer).some(function (e) { if (e.getAttribute("aria-label") !== had) return false; e.focus({ preventScroll: true }); var r = e.getBoundingClientRect(); if (r.top < $(".keys").getBoundingClientRect().bottom || r.bottom > $(".foot").getBoundingClientRect().top) hideFill(); return true; });  // a new window size keeps the open mark
+      return hideFill;
+    }
     function make(box, o) {
       var c = { o: o }, name = box.dataset.chart; box.textContent = ""; box._c = c;
       var lead = tag("p", "va", "", box), top = tag("div", "ch", null, box), read = tag("div", "cr", null, top), bar = tag("div", "rb", null, top), plot = tag("div", "plot", null, box), fresh = tag("p", "cu", null, box), foot = tag("p", "cn", null, box), R0, sel, cd, cv, W = 0, H = 0, at = -1, draw = {};
+      var layer = o.fills ? tag("div", "book-fills") : null;
+      if (layer) plot.before(layer);
       read.setAttribute("role", "status"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Time range"); plot.tabIndex = 0; plot.setAttribute("role", "slider"); plot.setAttribute("aria-label", o.label + ". The left and right arrow keys read each point");
       c.set = function (n) {
         o = c.o = n; R0 = ranges(o.d, o.w, o.m, o.wk); if (o.say) R0.forEach(function (r) { if (r.id === "All") r.say = o.say; }); bar.textContent = ""; bar.hidden = R0.length < 2; var want = keep[name] || o.first;
@@ -242,15 +320,19 @@
         var xh = el("g", { visibility: "hidden" }, svg); el("line", { class: "xh", y1: T, y2: H - B }, xh); o.s.forEach(function (s) { el("circle", { class: s.c + "d", r: 5 }, xh); });
         var tip = tag("div", "ct", null, plot); tip.hidden = true;
         draw.at = function (i) {
+          if (layer) draw.hideFill();
           at = Math.max(0, Math.min(n - 1, i)); var X = x(at), li = $("line", xh); xh.setAttribute("visibility", "visible"); li.setAttribute("x1", X); li.setAttribute("x2", X); $$("circle", xh).forEach(function (e, k) { e.setAttribute("cx", X); e.setAttribute("cy", y(vs[k][at])); });
           tip.textContent = ""; tag("b", "", o.d0 && at + sel.a === 0 ? o.d0 : day(days[at], 1), tip); var talk = tip.textContent; o.s.forEach(function (s, k) { var r = tag("p", "", null, tip), v = vs[k][at], g = 100 * (v / vs[k][0] - 1); tag("i", "k-" + s.c, null, r); var own = s.z && at === n - 1 ? " (" + day(s.z) + ")" : ""; if (o.s.length > 1) tag("span", "", s.n + own, r); tag("strong", "", usd(v, o.names ? 0 : 2), r); tag("em", "", at ? big(g, o.names ? 1 : 0) : "start", r); talk += ", " + s.n + own + " " + usd(v, o.names ? 0 : 2); });
           tip.hidden = false; tip.style.maxWidth = W + "px"; $$("span", tip).forEach(function (e) { e.style.whiteSpace = tip.scrollWidth > W ? "normal" : ""; }); var w = tip.offsetWidth, L = X + 14; if (L + w > W - 4) L = X - 14 - w; tip.style.left = Math.max(0, Math.min(W - w, L)) + "px"; plot.setAttribute("aria-valuenow", at); plot.setAttribute("aria-valuetext", talk);
         };
         draw.off = function () { xh.setAttribute("visibility", "hidden"); tip.hidden = true; };
+        if (layer) draw.hideFill = markFills(layer, o.fills, days, sel.a, vs[0], x, y, svg, P, H - B, draw.off);
         draw.near = function (X) { if (!o.time) return Math.round((X - 6) / (P - 12) * (N - 1)); var a = 0, b = n - 1; while (b - a > 1) { var m = (a + b) >> 1; if (x(m) < X) a = m; else b = m; } return X - x(a) < x(b) - X ? a : b; };
         plot.setAttribute("aria-valuemin", 0); plot.setAttribute("aria-valuemax", n - 1); plot.setAttribute("aria-valuenow", n - 1); plot.setAttribute("aria-valuetext", day(days[n - 1], 1) + ", " + o.s.map(function (s, k) { return s.n + (s.z ? " (" + day(s.z) + ")" : "") + " " + usd(vs[k][n - 1], o.names ? 0 : 2); }).join(", "));
         c.say();
         foot.textContent = (sel.every ? "Closing price at the end of each " + sel.every + ". " : o.note ? o.note + " " : "") + (S.lo > 0 ? "The scale starts at " + usd(S.lo, S.dec) + ", not at zero." : "");
+        if (layer && $("button", layer)) foot.textContent += " B marks a buy and S marks a sale. Press a mark to see the trade.";
+        if (layer && layer.lost) foot.textContent += " " + (layer.lost === 1 ? "One trade has" : layer.lost + " trades have") + " no mark, because we have no closing value of that day. The table of trades shows " + (layer.lost === 1 ? "it." : "them.");
         if (o.names && !S.lo) { var most = o.s.filter(function (s, k) { return Math.max.apply(0, vs[k]) > hi / 12; }).map(function (s) { return s.n; }), few = o.s.length - most.length; if (few) foot.textContent += (foot.textContent.slice(-1) === " " ? "" : " ") + (most.length > 1 ? most.slice(0, -1).join(", ") + " and " + most[most.length - 1] : most[0]) + " grew so much that the other line" + (few > 1 ? "s look" : " looks") + " flat here. Take " + (most.length > 1 ? "them" : "it") + " out to see more."; }
         c.now = { from: days[0], to: days[n - 1], points: n, range: sel.id, lo: S.lo, hi: S.hi };
       }
@@ -334,7 +416,7 @@
       if (b._c) { b._c.redraw(); return; }
       if (b.dataset.chart === "compare") return; if (b.dataset.chart === "curve") {
         var C = D.curve, col = function (n) { return C.map(function (c) { return c[n]; }); }, flat = Math.abs(C[C.length - 1][1] - C[C.length - 1][2]) < 1;
-        Chart.make(b, { id: "c" + k, d: col(0), d0: "Start, " + day(C[0][0], 1), tall: 380, grow: 11, first: "All", lead: function (Z) { var g = Z[0][2] - Z[1][2]; return Math.abs(g) < 1 ? "Our fund is level with the S&P 500 fund" + (b.dataset.only ? ", because it holds only that fund so far" : "") : "Our fund is " + usd(Math.abs(g), Math.abs(g) < 100 ? 2 : 0) + (g > 0 ? " ahead of" : " behind") + " the S&P 500 fund"; }, label: "Value of our fund and of the same money in the S&P 500 fund", note: (C.length < 11 ? (C.length === 2 ? "This is one market day. " : "") + "Each market day adds one point, so the empty part fills later. " : "") + (flat ? "The two lines are level now: the narrow line is our fund and the wide line is the S&P 500 fund." : "The wide line is the S&P 500 fund."), say: "since the start", fresh: 1, s: [{ n: "Our fund", c: "f", v: col(1) }, { n: "S&P 500 fund", c: "s", v: col(2) }] });
+        Chart.make(b, { id: "c" + k, fills: p.id === "p-book" ? D.fills : null, d: col(0), d0: "Start, " + day(C[0][0], 1), tall: 380, grow: 11, first: "All", lead: function (Z) { var g = Z[0][2] - Z[1][2]; return Math.abs(g) < 1 ? "Our fund is level with the S&P 500 fund" + (b.dataset.only ? ", because it holds only that fund so far" : "") : "Our fund is " + usd(Math.abs(g), Math.abs(g) < 100 ? 2 : 0) + (g > 0 ? " ahead of" : " behind") + " the S&P 500 fund"; }, label: "Value of our fund and of the same money in the S&P 500 fund", note: (C.length < 11 ? (C.length === 2 ? "This is one market day. " : "") + "Each market day adds one point, so the empty part fills later. " : "") + (flat ? "The two lines are level now: the narrow line is our fund and the wide line is the S&P 500 fund." : "The wide line is the S&P 500 fund."), say: "since the start", fresh: 1, s: [{ n: "Our fund", c: "f", v: col(1) }, { n: "S&P 500 fund", c: "s", v: col(2) }] });
       } else if (b.dataset.chart === "grow") { var gt = b.dataset.t, vs = b.dataset.vs; need(gt, function (x) { need(vs || gt, function (y) { if (!x || !x.d || b._c) return; var s = Watch.pair(x, vs && y && y.d ? y : null, vs), two = s.length > 2; b.textContent = ""; Chart.make(b, { id: "g" + gt.replace(".", "-"), d: s[0], wk: 1, base: 1, first: "All", lead: best100, label: "What $100 became in " + D.names[gt], note: "$100 at the start of the time range, with the income put back in. One point for each week, up to " + day(s[0][s[0].length - 1], 1) + "." + (two && s[3] !== s[0][s[0].length - 1] ? " The last point of the " + b.dataset.vn + " is its number of " + day(s[3], 1) + ", the newest that we have." : vs && y && y.d && !two ? " The line of " + b.dataset.vn + " (" + vs + ") is not here, because its newest number is of another day, more than 4 days away." : ""), s: [{ n: gt, c: "f", v: s[1] }].concat(two ? [{ n: b.dataset.vn, c: "s", v: s[2], z: s[3] !== s[0][s[0].length - 1] && s[3] }] : []) }); }); });
       } else { var t = b.dataset.t; need(t, function (x) { if (x && x.d && !b._c) Chart.make(b, { id: "s" + t.replace(".", "-"), d: x.d, w: x.w, m: x.m, wk: x.bank, ref: D.lim[t], first: "1Y", label: "Closing price of " + D.names[t], note: x.bank ? "Closing price at the end of each week." : "Closing price of each market day.", fresh: !x.bank, s: [{ n: t, c: "f", v: x.v }] }); }); }
     });
