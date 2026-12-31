@@ -41,7 +41,7 @@
     var lost = !el; el = el || document.getElementById("p-home"); var tell = function () { if (lost) $("#msg").textContent = "No page has the name " + want.toUpperCase().slice(0, 20) + ". This is HOME."; };
     if (el === cur) { tell(); if (want === "compare") Watch.cmp.page(el); if (!quiet) { if (spot.back) spot.set(el); else scrollTo(0, 0); } return; }
     if (old && old.id === "p-watch") Watch.y = scrollY; if (old && old.id === "p-compare") Watch.cmp.y = [scrollY, cmpAt]; if (want === "compare") cmpAt = location.hash; $$(".page").forEach(function (p) { p.classList.toggle("on", p === el); }); cur = el; hide(); Why.shut(); $("#msg").textContent = "";
-    var id = el.id.slice(2), front = id === "intro"; if (front) seen = true; R.classList.toggle("intro", front); $(".brand").hash = front ? "intro" : "home"; $("#first").hidden = seen; $$(".key").forEach(function (k) { var on = k.dataset.h === id || (el.classList.contains("stock") && k.dataset.h === (el.dataset.bank ? "watch" : "list")) || (id === "compare" && k.dataset.h === "watch"); if (on) { k.setAttribute("aria-current", "page"); if (k.parentNode.scrollWidth > innerWidth) k.parentNode.scrollLeft = k.offsetLeft - 60; } else k.removeAttribute("aria-current"); });
+    var id = el.id.slice(2), front = id === "intro"; if (front) seen = true; R.classList.toggle("intro", front); $(".brand").hash = front ? "intro" : "home"; $("#first").hidden = seen; $$(".key").forEach(function (k) { var on = k.dataset.h === id || (el.classList.contains("stock") && k.dataset.h === (el.dataset.bank ? "watch" : "list")) || (id === "compare" && k.dataset.h === "watch"); if (on) k.setAttribute("aria-current", "page"); else k.removeAttribute("aria-current"); }); Menu.mark();
     document.title = (id === "home" || front ? "" : $("h1", el).textContent + " | ") + "Paper Fund Terminal"; if (id === "watch") Watch.open(); Watch.cmp.page(el); Check.page(el); charts(el); rosette.run(id === "home");
     if (old) { if (spot.back) spot.set(el); else scrollTo(0, spot.back != null ? 0 : id === "watch" && (old.classList.contains("stock") || old.id === "p-compare") ? Watch.y : id === "compare" && old.classList.contains("stock") && Watch.cmp.y && Watch.cmp.y[1] === location.hash ? Watch.cmp.y[0] : 0); if (!quiet) $("h1", el).focus({ preventScroll: true }); } else if (spot.back) spot.set(el);
     tell();
@@ -73,10 +73,38 @@
     document.addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !cur || cur.id === "p-intro" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (e.key === "/" || e.key === "?") { e.preventDefault(); if (e.key === "?") open("help"); else i.focus(); }
-      else if (e.key === "[" || e.key === "]") { var k = $$(".key").map(function (a) { return a.dataset.h; }), n = k.indexOf(cur.id.slice(2)); open(k[((n < 0 ? 2 : n) + (e.key === "]" ? 1 : -1) + k.length) % k.length]); }
+      else if (e.key === "[" || e.key === "]") { var k = $$(".key"), n = k.findIndex(function (a) { return a.hasAttribute("aria-current"); }); open(k[(n + (e.key === "]" ? 1 : -1) + k.length) % k.length].dataset.h); }
       else if (/^[a-z]$/i.test(e.key)) i.focus(); /* the letter then lands in the command line */
     });
   }
+
+  /* ---------- the menu: a press opens the pages of a group. Down goes into the list, left and right go to the next group, Escape or a press outside closes it */
+  var Menu = (function () {
+    var G = [], row, now = null, me = {};
+    function links(g) { return $$(".key", g); }
+    function show(g) { if (now === g) return; me.shut(); now = g; g.classList.add("open"); $("button", g).setAttribute("aria-expanded", "true"); $(".drop", g).scrollTop = 0; }
+    me.shut = function (back) { if (!now) return; var b = $("button", now); now.classList.remove("open"); b.setAttribute("aria-expanded", "false"); now = null; if (back) b.focus(); };
+    me.mark = function () { G.forEach(function (g) { var b = $("button", g); if (links(g).some(function (a) { return a.hasAttribute("aria-current"); })) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); me.shut(); };
+    me.start = function () {
+    G = $$(".grp"); row = $$(".keys>.key,.grp>button");
+    G.forEach(function (g) { $("button", g).addEventListener("click", function () { if (now === g) me.shut(); else show(g); }); links(g).forEach(function (a) { a.addEventListener("click", function () { me.shut(); }); }); });
+    $(".keys").addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var g = e.target.closest(".grp"), k = e.key, L = g ? links(g) : [], n = L.indexOf(e.target), to = null;
+      if (g && k === "ArrowDown") { show(g); to = L[(n + 1) % L.length]; }
+      else if (g && k === "ArrowUp") { show(g); to = L[n > 0 ? n - 1 : L.length - 1]; }
+      else if (n >= 0 && (k === "Home" || k === "End")) to = L[k === "Home" ? 0 : L.length - 1];
+      else if (k === "ArrowRight" || k === "ArrowLeft") {
+        var was = now, i = row.indexOf(g ? $("button", g) : e.target); to = row[(i + (k === "ArrowRight" ? 1 : -1) + row.length) % row.length];
+        if (was) { me.shut(); if (to.parentNode.classList.contains("grp")) show(to.parentNode); }
+      }
+      if (to) { e.preventDefault(); to.focus(); }
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && now) me.shut(now.contains(document.activeElement)); });
+    ["pointerdown", "focusin"].forEach(function (t) { document.addEventListener(t, function (e) { if (now && !now.contains(e.target)) me.shut(); }); });
+    };
+    return me;
+  })();
 
   /* ---------- New York clock and market hours, from the calendar in the page */
   function clock() {
@@ -1210,7 +1238,7 @@
   })();
 
   document.addEventListener("DOMContentLoaded", function () {
-    D = JSON.parse($("#data").textContent); pages = $$(".page"); tip = $("#tip"); command(); Why.start(); rosette.prep(); crash.prep(); clock();
+    D = JSON.parse($("#data").textContent); pages = $$(".page"); tip = $("#tip"); command(); Menu.start(); Why.start(); rosette.prep(); crash.prep(); clock();
     var T = $(".tape"), b = $("#tp"); b.onclick = function () { var s = T.classList.toggle("stop"); b.setAttribute("aria-pressed", s); b.textContent = s ? "Play" : "Pause"; }; if (calm.matches) b.hidden = true;
     $("#first button").onclick = function () { seen = true; $("#first").hidden = true; $("h1", cur).focus({ preventScroll: true }); };
     // the search of LOG reads all lines of the page: decisions, checks, changes and ideas. A part with no line that fits goes away until the search is empty

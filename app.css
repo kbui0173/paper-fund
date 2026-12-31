@@ -29,13 +29,23 @@ ul,ol{list-style:none;padding:0}
 #cl li[aria-selected=true]{background:var(--g3)}
 .clock{display:flex;flex-direction:column;justify-content:center;padding:0 var(--pad);text-align:right;font-size:13px;line-height:1.35;color:var(--t2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .clock b{color:var(--t1);font-weight:600}
-.keys{position:sticky;top:57px;z-index:15;display:flex;background:var(--g0);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.keys::-webkit-scrollbar{display:none}
-.key{flex:1 0 auto;padding:8px 16px 12px;text-decoration:none;border-right:1px solid var(--line);min-height:52px;white-space:nowrap}
-.key:first-child{padding-left:var(--pad)}
-.key b{display:block;font:600 13px/1.3 var(--m);font-stretch:78%}.key span{font-size:13px;font-stretch:88%;color:var(--t2)}
-.key:hover{background:var(--g2)}.key[aria-current]{background:var(--t1);color:var(--ink)}.key[aria-current] span{color:#37564a}
-.key:focus-visible{outline-offset:-3px}
+/* the menu: HOME and five groups. The pages of a group stand in a drop-down below it. Without a script it opens when the group has the focus. The row is 53 px high, and 57 px from 900 px of width on. Other parts measure it */
+.keys{position:sticky;top:57px;z-index:15;display:flex;background:var(--g0);border-bottom:1px solid var(--line)}
+.grp{flex:1 1 auto;position:relative;border-right:1px solid var(--line)}.grp:last-child{border-right:0}
+.key,.grp>button{display:block;width:100%;padding:8px 16px 12px;text-decoration:none;text-align:left;min-height:52px;white-space:nowrap;border:0;border-radius:0;background:none;color:inherit;cursor:pointer}
+.keys>.key{flex:0 0 auto;width:auto;padding:8px 24px 12px var(--pad);border-right:1px solid var(--line)}
+.keys b{display:block;font:600 13px/1.3 var(--m);font-stretch:78%}.keys span{display:block;font-size:13px;font-stretch:88%;color:var(--t2)}
+.grp>button{position:relative;padding-right:40px}.grp>button:after{content:"";position:absolute;right:20px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.grp.open>button:after{transform:rotate(225deg);margin-top:-2px}
+.key:hover,.grp>button:hover{background:var(--g2)}.keys [aria-current],.keys [aria-current]:hover{background:var(--t1);color:var(--ink)}.keys [aria-current] span{color:#37564a}.grp.open>button:not([aria-current]){background:var(--g3)}
+.key:focus-visible,.grp>button:focus-visible{outline-offset:-3px}.key,.grp>button{-webkit-tap-highlight-color:transparent}
+.drop{display:none;position:absolute;top:100%;left:-1px;min-width:max(calc(100% + 2px),248px);max-height:calc(100vh - 176px);overflow-y:auto;background:var(--g0);border:1px solid var(--line2);box-shadow:0 20px 20px -4px #0006}
+.grp.open .drop,:root:not(.ready) .grp:focus-within .drop{display:block}:root:not(.ready) .grp:has(.key:focus:not(:focus-visible,:active)) .drop{display:none}.drop .key{padding:12px 16px}.drop .key+.key{border-top:1px solid var(--line)}.drop .key:hover:not([aria-current]){background:var(--g3)}
+.grp:last-child .drop{left:auto;right:0;min-width:max(calc(100% + 1px),248px)}
+@media(max-width:1099px){.grp>button,.drop .key{padding-left:12px}.grp>button{padding-right:28px}.grp>button:after{right:12px}.keys>.key{padding-right:12px}}
+@media(max-width:899px){.grp:nth-last-child(2) .drop{left:auto;right:-1px}.keys>.key{display:flex;align-items:center}.keys>.key,.grp>button{padding-top:0;padding-bottom:0}.keys>.key span,.grp>button span{display:none}}
+@media(max-width:620px){.grp{position:static}.keys>.key,.grp>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 4px}.keys>.key{flex:1 1 auto}.grp>button:after{position:static;width:6px;height:6px;margin:0 0 4px}.grp.open>button:after{margin:4px 0 0}.keys>.key:after{content:"";width:6px;height:6px;margin-bottom:6px}.drop .key{padding-left:16px}.grp .drop,.grp:nth-last-child(n) .drop{left:0;right:0;min-width:0;border-width:1px 0}}@media(max-width:359px){.keys>.key,.grp>button{min-width:44px;padding:0 2px}.keys>.key b,.grp>button b{font-size:12px;letter-spacing:0}}
+/* a very low screen: the pages of a group stand side by side */
+@media(max-height:380px){.grp{position:static}.grp.open .drop{display:flex;left:0;right:0;min-width:0;border-width:1px 0}.drop .key{flex:1 1 0;min-width:0;white-space:normal}.drop .key+.key{border-top:0;border-left:1px solid var(--line)}}
 .tape{display:flex;align-items:stretch;border-bottom:1px solid var(--line);font:400 13px/1 var(--m);font-stretch:78%;overflow:hidden;background:var(--g1)}
 .tape>button{border:0;border-right:1px solid var(--line);background:none;padding:0 16px 0 var(--pad);min-height:44px;font:500 13px/1 var(--s);color:var(--t2);min-width:84px}
 .tape>p{display:flex;align-items:center;padding:0 var(--pad) 0 16px;border-left:1px solid var(--line);font:400 13px/1 var(--s);color:var(--t2);white-space:nowrap}
@@ -222,7 +232,7 @@ h1{font-size:clamp(36px,11.5vw,56px)}h1.lw{font-size:min(var(--lw,9.7vw),56px)}.
 .p table.wl td.by:not(.c-px,.c-name,.c-st){display:block;grid-area:2/2;text-align:right}.p table.wl td.by:not(.c-px,.c-name,.c-st):before{display:inline;content:attr(data-h) " ";font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.tm{overflow-x:auto}}
 @media(prefers-contrast:more){:root{--t2:#dbe8d6;--line:#e9f3cf80}}
-@media print{.top,.keys,.tape,.foot{position:static}.tape{display:none}}
+@media print{.drop{display:none!important}.top,.keys,.tape,.foot{position:static}.tape{display:none}}
 .err li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:8px 48px;padding:24px 0;border-top:1px solid var(--line)}.err li:first-child{border:0;padding-top:4px}.err li>div:first-child{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px}.ew{color:var(--t2);font-size:13px}.err h3{font-size:18px;line-height:1.3;letter-spacing:-.01em;text-wrap:pretty}.err dl>div{display:grid;grid-template-columns:140px 1fr;gap:12px;padding:4px 0}.err dt{color:var(--t2);font-size:14px}
 .dead li{padding:12px 0;border-top:1px solid var(--line)}.dead li:first-child{border:0;padding-top:0}.dead li>b,.dead a{text-decoration-thickness:1px}.dead span{display:block;color:var(--t2);font-size:14px}.dead .b{display:inline-flex;float:right;margin-left:12px;color:var(--bad)}.dead .b.ok{color:var(--fundh)}.dead .b.mid{color:var(--t2)}
 .sheet .big{display:none;min-height:44px;margin:12px 20px 0;padding:0 16px;background:none;border:1px solid #0b2a2288;font-weight:600}.sheet figcaption{font-size:14px;line-height:1.45;padding-top:8px}.more>summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
@@ -296,7 +306,6 @@ h1{font-size:clamp(36px,11.5vw,56px)}h1.lw{font-size:min(var(--lw,9.7vw),56px)}.
 @media(max-width:620px){.dirs{grid-template-columns:1fr}.dirs li+li{border-left:0;border-top:1px solid var(--line)}.dirs li.on{border-top:4px solid var(--fundh)}.evt summary{grid-template-columns:62px minmax(0,1fr)}.evt .ib{padding-left:0}.evt .b{grid-column:2}}
 .p .dirs+.dn .b{margin-bottom:8px}.p>h3{margin:24px 0 8px}.wv ul{list-style:disc}.wv ol{list-style:decimal}.wv ul ::marker,.wv ol ::marker{color:var(--key)}.wv h3{margin-bottom:8px}.wv p{margin-bottom:12px}.cal small{white-space:nowrap}
 .p .plain+.tally{margin-top:28px}.p>p+.dead{margin-top:16px}
-@media(min-width:1024px) and (max-width:1599px){.key{padding-inline:8px}.key:first-child{padding-left:clamp(8px,1.4vw,24px)}.key span{font-size:12px;font-stretch:78%}}
 .evt .iid{white-space:nowrap}.evt .xh{display:inline-block;margin:8px 0 4px;padding:1px 8px;border:1px solid var(--line2);font-size:13px;font-weight:500;color:var(--t2)}.alert{grid-column:1/-1;margin:0;padding:16px var(--pad);border-bottom:1px solid var(--line);color:var(--bad);font-weight:600}
 /* FUNDS */
 .idea.fnd summary{grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,1.5fr) 74px;align-items:center}.fnd summary>span:not(.b){color:var(--t2);font-size:14px}.fnd summary>b:before,.fst summary>b:before{content:"+\00a0";color:var(--key);font:500 13px var(--m)}.fnd[open] summary>b:before,.fst[open] summary>b:before{content:"\2212\00a0"}.fnd .ib,.fst .ib{padding-left:20px}.fnd .ib>p,.fst .ib>p{max-width:78ch;margin-bottom:12px}.fnd h3,.sf+h3{margin:20px 0 8px}
