@@ -69,6 +69,7 @@
       else if (e.key === "Escape") { $("#msg").textContent = ""; i.value = ""; shut(); i.blur(); }
     });
     f.addEventListener("submit", function (e) { e.preventDefault(); var q = i.value.trim(); if (!q && at < 0) { i.focus(); return; } var c = hits[at] || find(q)[0]; if (c) run(c); else if (D.files["*"] && !Watch.on()) Watch.load(function () { if (i.value.trim() === q && document.activeElement === i) { var c = find(q)[0]; if (c) run(c); else none(q); } }); else none(q); });
+    document.addEventListener("pointerdown", function (e) { if (!e.target.closest("#cmd")) $("#msg").textContent = ""; });  // the line about a wrong code goes away with a press on the page
     function none(q) { $("#msg").textContent = "No page has the code " + q.toUpperCase().slice(0, 20) + ". Type HELP to see all codes."; i.select(); shut(); }
     document.addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !cur || cur.id === "p-intro" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -80,16 +81,26 @@
 
   /* ---------- the menu: a press opens the pages of a group. Down goes into the list, left and right go to the next group, Escape or a press outside closes it */
   var Menu = (function () {
-    var G = [], row, now = null, me = {};
+    var G = [], row, now = null, me = {}, T, M;  // below 900 px one button opens all groups in one panel: T.menu
+    function panel(on, back) { if (T.classList.contains("menu") === on) return; T.classList.toggle("menu", on); M.setAttribute("aria-expanded", on); if (on) { $(".keys").scrollTop = 0; fit(); } else { $(".keys").style.maxHeight = $(".keys").style.boxShadow = ""; if (back) M.focus(); } }
+    function fit() { if (T.classList.contains("menu")) $(".keys").style.maxHeight = Math.max(160, $(".foot").getBoundingClientRect().top - T.getBoundingClientRect().bottom) + "px"; $(".keys").style.boxShadow = $(".foot").getBoundingClientRect().top - $(".keys").getBoundingClientRect().bottom < 40 ? "none" : ""; }  // the line at the bottom of the screen stays free
     function links(g) { return $$(".key", g); }
     function show(g) { if (now === g) return; me.shut(); now = g; g.classList.add("open"); $("button", g).setAttribute("aria-expanded", "true"); $(".drop", g).scrollTop = 0; }
-    me.shut = function (back) { if (!now) return; var b = $("button", now); now.classList.remove("open"); b.setAttribute("aria-expanded", "false"); now = null; if (back) b.focus(); };
+    me.shut = function (back) { panel(false, back); if (!now) return; var b = $("button", now); now.classList.remove("open"); b.setAttribute("aria-expanded", "false"); now = null; if (back) b.focus(); };
     me.mark = function () { G.forEach(function (g) { var b = $("button", g); if (links(g).some(function (a) { return a.hasAttribute("aria-current"); })) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); me.shut(); };
     me.start = function () {
-    G = $$(".grp"); row = $$(".keys>.key,.grp>button");
+    G = $$(".grp"); row = $$(".keys>.key,.grp>button"); T = $(".top"); M = $(".mbtn");
+    M.addEventListener("click", function (e) { var on = !T.classList.contains("menu"); panel(on); if (on && !e.detail) $(".key").focus(); });  // with a key the focus goes into the panel
+    addEventListener("resize", function () { if (!M.offsetWidth) panel(false); else fit(); });
+    $(".keys>.key").addEventListener("click", function () { me.shut(); });
+    M.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") { e.preventDefault(); panel(true); $(".key").focus(); } });
     G.forEach(function (g) { $("button", g).addEventListener("click", function () { if (now === g) me.shut(); else show(g); }); links(g).forEach(function (a) { a.addEventListener("click", function () { me.shut(); }); }); });
     $(".keys").addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (T.classList.contains("menu") && M.offsetWidth) {
+        var A = $$(".key"), j = A.indexOf(e.target), d = { ArrowDown: j + 1, ArrowUp: j - 1, Home: 0, End: A.length - 1 }[e.key];
+        if (j >= 0 && d != null) { e.preventDefault(); A[(d + A.length) % A.length].focus(); } return;
+      }
       var g = e.target.closest(".grp"), k = e.key, L = g ? links(g) : [], n = L.indexOf(e.target), to = null;
       if (g && k === "ArrowDown") { show(g); to = L[(n + 1) % L.length]; }
       else if (g && k === "ArrowUp") { show(g); to = L[n > 0 ? n - 1 : L.length - 1]; }
@@ -100,8 +111,8 @@
       }
       if (to) { e.preventDefault(); to.focus(); }
     });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && now) me.shut(now.contains(document.activeElement)); });
-    ["pointerdown", "focusin"].forEach(function (t) { document.addEventListener(t, function (e) { if (now && !now.contains(e.target)) me.shut(); }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && (now || T.classList.contains("menu"))) me.shut((now || $(".keys")).contains(document.activeElement)); });
+    ["pointerdown", "focusin"].forEach(function (t) { document.addEventListener(t, function (e) { if (now ? !now.contains(e.target) : !$(".keys").contains(e.target) && !M.contains(e.target)) me.shut(); }); });
     };
     return me;
   })();
@@ -132,7 +143,7 @@
     me.shut = function (back) { if (!box) return; var b = from; box.remove(); box = from = null; b.setAttribute("aria-expanded", "false"); if (back && b.isConnected) b.focus({ preventScroll: true }); };
     /* under the icon, or above it when there is no room, and always inside the screen */
     function place() {
-      if (!from.isConnected || !from.offsetWidth) { me.shut(); return; } var r = from.getBoundingClientRect(), hd = from.closest("h2,h3"), rt = hd ? Math.min(r.top, hd.getBoundingClientRect().top) : r.top, w = Math.min(360, document.documentElement.clientWidth - 32), up = 8, low = innerHeight - $(".foot").offsetHeight - 8; [".top", ".keys"].forEach(function (k) { up += $(k).offsetHeight; }); box.style.width = w + "px"; box.style.maxHeight = Math.max(140, low - up - r.height - 12) + "px";
+      if (!from.isConnected || !from.offsetWidth) { me.shut(); return; } var r = from.getBoundingClientRect(), hd = from.closest("h2,h3"), rt = hd ? Math.min(r.top, hd.getBoundingClientRect().top) : r.top, w = Math.min(360, document.documentElement.clientWidth - 32), up = 8, low = innerHeight - $(".foot").offsetHeight - 8; up += $(".top").offsetHeight; box.style.width = w + "px"; box.style.maxHeight = Math.max(140, low - up - r.height - 12) + "px";
       var h = box.offsetHeight, m = r.left + r.width / 2, x = Math.max(16, Math.min(document.documentElement.clientWidth - w - 16, m - 28)), over = rt - 4 - h >= up, y = over ? rt - 4 - h : r.bottom + 4; box.classList.toggle("over", over); box.style.setProperty("--at", Math.max(12, Math.min(w - 12, m - x)) + "px");
       box.style.left = x + scrollX + "px"; box.style.top = y + scrollY + "px"; var out = y + h - low; if (!over && out > 0) scrollBy({ top: Math.min(out, r.top - up), behavior: "auto" });
     }
@@ -236,7 +247,7 @@
       function showDetail(p) {
         detail.hidden = false; detail.style.left = detail.style.top = "0";
         var rect = detail.getBoundingClientRect(), w = rect.width, h = rect.height, max = layer.clientWidth - w, zero = layer.getBoundingClientRect().top;
-        var lo = $(".keys").getBoundingClientRect().bottom - zero + 4, hi = $(".foot").getBoundingClientRect().top - zero - 4;
+        var lo = $(".top").getBoundingClientRect().bottom - zero + 4, hi = $(".foot").getBoundingClientRect().top - zero - 4;
         if (Math.min(bottom, hi) - Math.max(-extra, lo) >= h) { lo = Math.max(-extra, lo); hi = Math.min(bottom, hi); }
         // of all free places it takes the one that hides the fewest marks and is nearest to its own mark
         var spot = null, best = 1 / 0, hits = function (m, a, b, r) { return m.x > a - r && m.x < a + w + r && m.y > b - r && m.y < b + h + r; };
@@ -273,7 +284,7 @@
         button.onkeydown = function (e) { if (e.key === "Escape") hideFill(); };
       });
       layer.style.marginTop = extra + "px"; layer.lost = lost; layer.classList.toggle("wide", step > 28);
-      if (had) $$("button", layer).some(function (e) { if (e.getAttribute("aria-label") !== had) return false; e.focus({ preventScroll: true }); var r = e.getBoundingClientRect(); if (r.top < $(".keys").getBoundingClientRect().bottom || r.bottom > $(".foot").getBoundingClientRect().top) hideFill(); return true; });  // a new window size keeps the open mark
+      if (had) $$("button", layer).some(function (e) { if (e.getAttribute("aria-label") !== had) return false; e.focus({ preventScroll: true }); var r = e.getBoundingClientRect(); if (r.top < $(".top").getBoundingClientRect().bottom || r.bottom > $(".foot").getBoundingClientRect().top) hideFill(); return true; });  // a new window size keeps the open mark
       return hideFill;
     }
     function make(box, o) {
@@ -1117,7 +1128,7 @@
         var X = P.map(function (p) { var r = row1(p.t); if (g(r, "f") && g(r, "f") !== 1) D.files[p.t] = "w/" + p.t.toLowerCase() + ".js?v=" + g(r, "f"); return { t: p.t, k: p.k, r: r }; }), left1 = 2 * X.length; if (!$(".cmp", box)) { box.textContent = ""; tag("p", "none", "The numbers load now.", pan1("The comparison")); }
         var end = function () { if (!--left1 && me1 === turnNo && home()) all1(X); }; X.forEach(function (x) { Check.name(x.t, function (o) { x.Q = {}; x.ck = o; if (o) o.q.forEach(function (q) { x.Q[q[0]] = q; }); end(); }); need(x.t, function (o) { x.o = o || {}; end(); }); });
       }
-      function bars1() { var h = 0; [".top", ".keys"].forEach(function (k) { h += $(k).offsetHeight; }); var p = $("#p-compare"), t = $(".cmp thead", p); p.style.setProperty("--ct", h + "px"); if (t) p.style.setProperty("--ch", t.offsetHeight + "px"); }
+      function bars1() { var h = $(".top").offsetHeight; var p = $("#p-compare"), t = $(".cmp thead", p); p.style.setProperty("--ct", h + "px"); if (t) p.style.setProperty("--ch", t.offsetHeight + "px"); }
       addEventListener("resize", function () { if (home()) bars1(); });
       /* the day of the price of a name, and: do these days lie less than 4 days apart, all of them */
       var pd1 = function (x) { return (x.px ? g(x.r, "day") : g(x.r, "pday") || g(x.r, "day")) || L.day; }, close1 = function (l) { l = l.filter(Boolean).map(function (d) { return Date.parse(d); }); return l.length < 2 || Math.max.apply(0, l) - Math.min.apply(0, l) < 4 * 864e5; };
@@ -1321,7 +1332,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     D = JSON.parse($("#data").textContent); pages = $$(".page"); tip = $("#tip"); command(); Menu.start(); Why.start(); rosette.prep(); crash.prep(); clock();
-    var T = $(".tape"), b = $("#tp"); b.onclick = function () { var s = T.classList.toggle("stop"); b.setAttribute("aria-pressed", s); b.textContent = s ? "Play" : "Pause"; }; if (calm.matches) b.hidden = true;
+    var T = $(".tape"), b = $("#tp"); b.onclick = function () { var s = T.classList.toggle("stop"); b.setAttribute("aria-pressed", s); }; if (calm.matches) b.hidden = true;
     $("#first button").onclick = function () { seen = true; $("#first").hidden = true; $("h1", cur).focus({ preventScroll: true }); };
     // the search of LOG reads all lines of the page: decisions, checks, changes and ideas. A part with no line that fits goes away until the search is empty
     var q = $("#q"); if (q) (function () {
@@ -1339,7 +1350,6 @@
       });
     })();
     $$("[data-to]").forEach(function (b) { b.onclick = function () { var e = document.getElementById(b.dataset.to); e.tabIndex = -1; e.focus({ preventScroll: true }); e.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" }); }; });
-    if (innerWidth < 340) $("#ci").placeholder = "Type NVDA";
     $$(".sheet .big").forEach(function (b) { b.onclick = function () { var on = b.parentNode.classList.toggle("on"); b.setAttribute("aria-pressed", on); $(".pic", b.parentNode).tabIndex = on ? 0 : -1; b.textContent = on ? "Smaller picture" : "Larger picture"; }; });
     var lt = $$("[data-letter]"), pickL = function (id) { lt.forEach(function (x) { var on = x.dataset.letter === id; x.setAttribute("aria-pressed", on); document.getElementById(x.dataset.letter).hidden = !on; }); }; lt.forEach(function (x) { x.onclick = function () { pickL(x.dataset.letter); }; }); if (lt[0]) pickL(lt[0].dataset.letter);
     $$("[data-tip]").forEach(function (e) { var on = function (v) { var r = e.getBoundingClientRect(); show(e.dataset.tip, v.clientX || r.left + 20, v.clientY || r.bottom); }; e.addEventListener("pointermove", on); e.addEventListener("focus", on); e.addEventListener("pointerleave", hide); e.addEventListener("blur", hide); });
